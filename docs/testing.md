@@ -1584,3 +1584,9 @@ The zone-boundary regression places dividers on both sides of the center
 application block. On each screen edge it checks compact mode, an extended
 dock with space between zones, overflow and recovery after closing windows.
 Both dividers stay anchored while scrolling.
+
+Separator settings tests open the gear, change the style and width, and check
+that preferences follow the separator across moves and a reload. Reusing a
+deleted ID restores the defaults. The rendering test checks the four styles
+on all edges, the measured gap between neighboring blocks, and restoration
+of the usual bar and spacing.

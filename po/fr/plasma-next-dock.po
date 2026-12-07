@@ -1085,3 +1085,27 @@ msgstr "Activer le module"
 
 msgid "Disable module"
 msgstr "Désactiver le module"
+
+msgid "Configure separator…"
+msgstr "Configurer le séparateur…"
+
+msgid "Configure separator"
+msgstr "Configurer le séparateur"
+
+msgid "Separator space (px):"
+msgstr "Espace de séparation (px) :"
+
+msgid "Bar"
+msgstr "Barre"
+
+msgid "Dash"
+msgstr "Tiret"
+
+msgid "Dot"
+msgstr "Point"
+
+msgid "Invisible"
+msgstr "Invisible"
+
+msgid "Default"
+msgstr "Par défaut"

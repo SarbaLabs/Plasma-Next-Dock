@@ -14,6 +14,8 @@ Open **Modules** to arrange three zones: **Left / Top**, **Center** and **Right 
 
 Use the visibility button to disable a module in place or enable it again. Pinned applications can move as a block and are always enabled. Use **Add separator** in any zone, drag it into position and use its delete button to remove it. A separator appears between visible modules. At a zone boundary it appears when the zones meet, including when a growing application block reaches a side module on an extended dock. It keeps its place in the editor when hidden.
 
+Use the gear next to a separator to choose **Bar**, **Dash**, **Dot** or **Invisible** for that separator. A dash runs along the dock. Invisible reserves the same space without drawing a mark. Leave **Separator space** at **Default** for the usual spacing, or set the width (height on a vertical dock) from 1 to 256 logical pixels. Set it back to 0 to restore **Default**.
+
 - **Applications menu.** Browse categories and subfolders, search, or keep frequently used applications in Favorites. Drag favorites to reorder them or drag an application onto the dock to pin it.
 - **Unpinned applications.** Show running applications that have no launcher on this dock. Configure sorting from the module’s context menu. Drag one of its applications into the pinned area to keep it.
 - **Folders.** Add a directory from Dolphin. Drop files on an existing folder shortcut to copy them into it. To insert a new folder shortcut at a specific position, hold the dragged folder over the dock for two seconds, then drop it in the gap. In manual sort mode, you can reorder shortcuts on the dock.

@@ -260,6 +260,49 @@ TestCase {
         verify(!separated.positions[3]);
         compare(separated.zones[0].width, 180);
     }
+    function test_separatorStylesAndSpace() {
+        const root = dock.item;
+        const tasks = findChild(root, "taskSourceLoader").item.tasks;
+        const bar = findChild(root, "capsuleBackground");
+        const changes = {zoom: 1, extendDock: false, freeLayout: true, capsuleThickness: 16, iconOffset: 13};
+        const saved = {moduleSettings: dockOptions.moduleSettings, edge: dockOptions.edge, iconSpacing: dockOptions.iconSpacing};
+        for (const key of Object.keys(changes)) saved[key] = dockOptions[key];
+        try {
+            testEnvironment.behaviorOptions(changes);
+            tasks.insert(0, {dockBlock: "menu", dockZone: -1});
+            tasks.insert(1, {dockBlock: "#separator-1", dockZone: -1, isSeparator: true});
+            const slot = findChild(root, "task1");
+            const marker = findChild(root, "moduleSeparator1");
+            const before = findChild(root, "task0"), after = findChild(root, "task2");
+            for (let edge = 0; edge < 4; ++edge) {
+                testEnvironment.setEdge(edge);
+                for (const style of ["bar", "dash", "dot", "invisible"]) {
+                    const space = style === "invisible" ? 53 : 35;
+                    testEnvironment.behaviorOptions({moduleSettings: {"#separator-1": {style, space}}});
+                    tryCompare(slot, "width", space);
+                    compare(marker.visible, style !== "invisible");
+                    const gap = after.mapToItem(before, 0, 0).x - before.width;
+                    fuzzyCompare(gap, space, 0.01);
+                    if (!marker.visible) continue;
+                    fuzzyCompare(marker.x + marker.width / 2, space / 2, 0.51);
+                    const center = marker.mapToItem(bar, marker.width / 2, marker.height / 2);
+                    if (style !== "bar") fuzzyCompare(root.vertical ? center.x : center.y, root.barThickness / 2, 0.01);
+                    const shape = marker.mapToItem(root, Qt.rect(0, 0, marker.width, marker.height));
+                    if (style === "dot") fuzzyCompare(shape.width, shape.height, 0.01);
+                    else compare(shape.width > shape.height, (style === "dash") !== root.vertical);
+                }
+            }
+            testEnvironment.behaviorOptions({moduleSettings: {}, iconSpacing: 7});
+            tryCompare(slot, "width", 6);
+            compare(marker.style, "bar");
+            fuzzyCompare(after.mapToItem(before, 0, 0).x - before.width, 6 + 2 * 7, 0.01);
+            testEnvironment.behaviorOptions({moduleSettings: {"#separator-1": {style: "invisible", space: 53}}, extendDock: true});
+            tryVerify(() => !slot.visible && !slot.placement);
+        } finally {
+            tasks.remove(0, 2);
+            testEnvironment.behaviorOptions(saved);
+        }
+    }
     function test_separatorBetweenZones() {
         const root = dock.item;
         const tasks = findChild(root, "taskSourceLoader").item.tasks;

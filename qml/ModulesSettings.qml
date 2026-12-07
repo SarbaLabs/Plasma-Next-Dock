@@ -44,6 +44,7 @@ Item {
         save(lists, disabledIds);
     }
     function removeSeparator(id) {
+        if (settingsWindow.moduleId === id) settingsWindow.active = false;
         save(columns.map(list => list.filter(value => value !== id)), disabledIds);
     }
     ModuleSettingsHost { id: settingsWindow; profile: page.profile }
@@ -153,13 +154,16 @@ Item {
                                     }
                                     Controls.ToolButton {
                                         id: configureButton
-                                        visible: !!page.catalog[card.modelData]?.settingsUrl
+                                        objectName: "configure-" + card.modelData
+                                        visible: stateButton.separator || !!page.catalog[card.modelData]?.settingsUrl
                                         icon.name: "configure"
                                         display: Controls.AbstractButton.IconOnly
-                                        text: i18n("Configure module: %1…", label.text)
+                                        text: stateButton.separator ? i18n("Configure separator…") : i18n("Configure module: %1…", label.text)
                                         Controls.ToolTip.text: text
                                         Controls.ToolTip.visible: hovered
-                                        onClicked: settingsWindow.open(page.catalog[card.modelData])
+                                        onClicked: settingsWindow.open(stateButton.separator
+                                            ? {id: card.modelData, settingsUrl: Qt.resolvedUrl("SeparatorSettings.qml")}
+                                            : page.catalog[card.modelData])
                                     }
                                 }
                                 MouseArea {

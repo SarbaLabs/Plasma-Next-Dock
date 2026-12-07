@@ -95,7 +95,7 @@ function packBlocks(items, length, padding, spacing, zoneGap, extended, alignmen
     let current;
     for (const item of items) {
         if (!current || current.id !== item.block || current.zone !== item.zone) {
-            current = {id: item.block, zone: item.zone, natural: 0, count: 0};
+            current = {id: item.block, zone: item.zone, customSpace: item.customSpace, natural: 0, count: 0};
             groups.push(current);
             if (item.block === "#pinned" || item.block === "org.sarbalabs.unpinned")
                 apps[item.block] = current;
@@ -107,7 +107,9 @@ function packBlocks(items, length, padding, spacing, zoneGap, extended, alignmen
     let remaining = length - 2 * padding;
     for (let i = 0; i < groups.length; ++i) {
         const g = groups[i];
-        g.gap = i ? (extended && g.zone !== groups[i-1].zone ? zoneGap : spacing) : 0;
+        const previous = groups[i - 1];
+        g.gap = !previous || previous.customSpace || g.customSpace ? 0
+            : extended && g.zone !== previous.zone ? zoneGap : spacing;
         remaining -= g.gap;
         if (apps[g.id] !== g) remaining -= g.natural;
         g.width = g.natural;
@@ -122,15 +124,16 @@ function packBlocks(items, length, padding, spacing, zoneGap, extended, alignmen
     let occupied = 0;
     for (const g of groups) {
         const z = zones[g.zone + 1];
-        if (z.count++) z.width += spacing;
+        if (z.count++) z.width += g.gap;
+        else z.leadingGap = g.gap;
         g.offset = z.width;
         z.width += g.width;
         occupied += g.gap + g.width;
     }
     let left = padding + (extended ? 0 : Math.max(0, length - 2 * padding - occupied) * alignment);
     const right = length - padding;
-    const centerStart = extended && zones[0].count ? padding + zones[0].width + zoneGap : padding;
-    const centerEnd = extended && zones[2].count ? right - zones[2].width - zoneGap : right;
+    const centerStart = extended && zones[0].count ? padding + zones[0].width + (zones[1].leadingGap ?? zoneGap) : padding;
+    const centerEnd = extended && zones[2].count ? right - zones[2].width - (zones[1].count ? zones[2].leadingGap : zoneGap) : right;
     for (const g of groups) {
         const z = zones[g.zone + 1];
         if (extended) {
