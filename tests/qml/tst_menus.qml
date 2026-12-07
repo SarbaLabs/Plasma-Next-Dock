@@ -110,6 +110,16 @@ TestCase {
         verify(texts.indexOf("Configure Plasma Next Dock…") >= 0);
         verify(texts.indexOf("Quit Plasma Next Dock") >= 0);
     }
+    function test_moduleMenuSurvivesUnrelatedTaskRemoval() {
+        const entry = { moduleId: "org.sarbalabs.trash", id: "trash",
+                        actions: [{ id: "open", text: "Open Trash" }] };
+        loader.item.showAt(Qt.point(100, 100), source, -1, null, {}, entry);
+        tryCompare(loader.item, "visibleMenu", true);
+        testEnvironment.removeMenuTask();
+        wait(0);
+        verify(loader.item.visibleMenu);
+        verify(testEnvironment.menuTexts().indexOf("Open Trash") >= 0);
+    }
     function test_windowMenuStructure() {
         testEnvironment.menuFixture(testLauncherUrls[0], true);
         loader.item.showAt(Qt.point(100, 100), source, 0);

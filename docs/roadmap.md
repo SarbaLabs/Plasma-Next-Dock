@@ -23,6 +23,10 @@ On 26 November 2026, CachyOS and Debian 13.7 built the same GitHub source archiv
 
 The repository became public on the same day. Anonymous access was verified. GitHub now requires a pull request to merge into `main`, with zero required approvals, and blocks force pushes and deletion of the branch.
 
+## Maintenance after 1.00.00
+
+- Fix module context menus closing after a tooltip was shown. See the [regression checks](testing.md#module-context-menus-after-a-tooltip).
+
 ## Remaining release work
 
 **Distribute through the AUR.** Build the same stable tag with a PKGBUILD for Arch and CachyOS. Verify installation, upgrade, independent module loading and removal before publishing the recipe.
