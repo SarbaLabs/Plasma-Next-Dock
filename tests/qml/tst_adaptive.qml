@@ -94,6 +94,36 @@ TestCase {
             }
         } finally { testEnvironment.behaviorOptions({iconSize: original}); }
     }
+    function test_compactSeparatorSpacing_data() {
+        return [{tag: "default", space: 0}, {tag: "custom", space: 35}];
+    }
+    function test_compactSeparatorSpacing(data) {
+        const root = dock.item;
+        const tasks = findChild(root, "taskSourceLoader").item.tasks;
+        const capsule = findChild(root, "capsuleBackground");
+        const options = {extendDock: false, edge: 0, zoom: 1, iconSpacing: 10,
+            moduleSettings: {"#separator-1": {space: data.space}}};
+        const saved = {};
+        for (const key of Object.keys(options)) saved[key] = dockOptions[key];
+        try {
+            testEnvironment.behaviorOptions(options);
+            tasks.insert(0, {dockBlock: "menu", dockZone: -1});
+            tasks.insert(1, {dockBlock: "#separator-1", dockZone: -1, isSeparator: true});
+            tryCompare(root, "layoutCount", tasks.count);
+            const first = findChild(root, "task0");
+            const after = findChild(root, "task2");
+            const last = findChild(root, "task" + (tasks.count - 1));
+            for (const spacing of [10, 30, 10]) {
+                testEnvironment.behaviorOptions({iconSpacing: spacing});
+                fuzzyCompare(after.mapToItem(first, 0, 0).x - first.width, data.space || 6 + 2 * spacing, 0.01);
+                const span = last.mapToItem(first, last.width, 0).x;
+                fuzzyCompare(capsule.width, span + 2 * root.endPadding, 0.01);
+            }
+        } finally {
+            tasks.remove(0, 2);
+            testEnvironment.behaviorOptions(saved);
+        }
+    }
     function test_radiusBudgetAndLift() {
         for (let r = 0; r <= 8; ++r) {
             for (let p = 0; p < 1; p += 0.05) {
@@ -263,7 +293,6 @@ TestCase {
     function test_separatorStylesAndSpace() {
         const root = dock.item;
         const tasks = findChild(root, "taskSourceLoader").item.tasks;
-        const bar = findChild(root, "capsuleBackground");
         const changes = {zoom: 1, extendDock: false, freeLayout: true, capsuleThickness: 16, iconOffset: 13};
         const saved = {moduleSettings: dockOptions.moduleSettings, edge: dockOptions.edge, iconSpacing: dockOptions.iconSpacing};
         for (const key of Object.keys(changes)) saved[key] = dockOptions[key];
@@ -273,6 +302,7 @@ TestCase {
             tasks.insert(1, {dockBlock: "#separator-1", dockZone: -1, isSeparator: true});
             const slot = findChild(root, "task1");
             const marker = findChild(root, "moduleSeparator1");
+            const icon = findChild(root, "icon2");
             const before = findChild(root, "task0"), after = findChild(root, "task2");
             for (let edge = 0; edge < 4; ++edge) {
                 testEnvironment.setEdge(edge);
@@ -285,8 +315,11 @@ TestCase {
                     fuzzyCompare(gap, space, 0.01);
                     if (!marker.visible) continue;
                     fuzzyCompare(marker.x + marker.width / 2, space / 2, 0.51);
-                    const center = marker.mapToItem(bar, marker.width / 2, marker.height / 2);
-                    if (style !== "bar") fuzzyCompare(root.vertical ? center.x : center.y, root.barThickness / 2, 0.01);
+                    for (const offset of [0, 22]) {
+                        testEnvironment.behaviorOptions({iconOffset: offset});
+                        const center = marker.mapToItem(icon, marker.width / 2, marker.height / 2);
+                        fuzzyCompare(root.vertical ? center.x : center.y, icon.width / 2, 0.01);
+                    }
                     const shape = marker.mapToItem(root, Qt.rect(0, 0, marker.width, marker.height));
                     if (style === "dot") fuzzyCompare(shape.width, shape.height, 0.01);
                     else compare(shape.width > shape.height, (style === "dash") !== root.vertical);

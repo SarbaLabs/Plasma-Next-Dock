@@ -1589,9 +1589,15 @@ Separator settings tests open the gear, change the style and width, and check
 that preferences follow the separator across moves and a reload. Reusing a
 deleted ID restores the defaults. The rendering test checks the four styles
 on all edges, the measured gap between neighboring blocks, and restoration
-of the usual bar and spacing.
+of the usual bar and spacing. In Free mode it compares each visible mark with
+the neighboring icon at two icon offsets on all four edges.
 
 The module model test places consecutive separators within each zone and
 across all three zones. It checks the surviving separator ID, closes the
 last unpinned window so the two runs merge, then restores that window and
 checks that each boundary recovers its original separator.
+
+The compact separator spacing regression changes only icon spacing from 10 to
+30 logical pixels and back. It compares the painted capsule length with the
+span from the first to the last slot plus the two end paddings, for both
+default and custom separator widths.
