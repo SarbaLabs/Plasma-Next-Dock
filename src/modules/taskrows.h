@@ -57,5 +57,6 @@ private:
     QVariantList m_desktops;
     QVariantMap m_activities;
     quint64 m_serial = 0;
+    bool m_hasPins = false;
     bool m_pending = false;
 };

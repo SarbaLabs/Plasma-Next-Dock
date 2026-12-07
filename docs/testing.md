@@ -1565,3 +1565,8 @@ immediately. Switching the same profile to compact mode brought all three
 zones together with only the chosen separator visible. The Qt Quick editor test covers ordering, module visibility and
 multiple independent separators. The native model test checks the visual
 order and task indices when moving the pins between zones.
+
+The separator regression repeats the same layout in all three zones. It checks
+both outer edges, opening and closing the last unpinned task, and keeping a
+separator when a populated module follows the empty one. Removing the last
+pin also removes the separator row, so it occupies no layout space.

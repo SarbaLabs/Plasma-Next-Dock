@@ -88,9 +88,10 @@ void TaskRows::refresh()
     m_pending = false;
     QHash<QPersistentModelIndex, QString> ids;
     QVariantList candidates;
+    bool hasPins = false;
     for (int row = 0; m_tasks && row < m_tasks->rowCount(); ++row) {
         const auto index = m_tasks->index(row, 0);
-        if (pinned(index)) continue;
+        if (pinned(index)) { hasPins = true; continue; }
         auto id = m_ids.value(index);
         if (id.isEmpty()) id = QString::number(++m_serial);
         ids.insert(index, id);
@@ -115,8 +116,11 @@ void TaskRows::refresh()
             {"title", title}, {"desktop", role("IsOnAllVirtualDesktops").toBool() ? -1 : desktop},
             {"activity", activities.join(", ")}, {"lastActivated", activated.isValid() ? activated.toMSecsSinceEpoch() : 0}});
     }
+    const bool membershipChanged = m_hasPins != hasPins || m_ids != ids;
+    m_hasPins = hasPins;
     m_ids.swap(ids);
     m_modules->setTaskCandidates(candidates);
+    if (membershipChanged && !m_separators.isEmpty()) applyEntries();
     // Source rows may have shifted without changing the module entry order.
     if (rowCount()) Q_EMIT dataChanged(index(0, 0), index(rowCount()-1, 0), {nativeRowRole});
 }
@@ -134,7 +138,24 @@ void TaskRows::applyEntries()
         owners.insert(key, entry.value("moduleId").toString());
         if (entry.value("taskRef").toString().isEmpty()) generic.append(entry);
     }
+    // Bound each zone by its first and last populated block. Only actual task
+    // references count; a configured but empty provider leaves no space.
+    QSet<QString> populated;
+    for (const auto &entry : std::as_const(generic)) populated.insert(entry.value("moduleId").toString());
+    for (const auto &ref : std::as_const(m_ids)) populated.insert(owners.value(ref));
+    if (m_hasPins) populated.insert(QStringLiteral("#pinned"));
+    QHash<int, int> first, last;
+    for (int i = 0; i < m_blocks.size(); ++i) {
+        const auto &id = m_blocks.at(i);
+        if (!populated.contains(id)) continue;
+        const int zone = m_zones.value(id);
+        if (!first.contains(zone)) first.insert(zone, i);
+        last.insert(zone, i);
+    }
     for (const auto &id : std::as_const(m_separators)) {
+        const int pos = m_blocks.indexOf(id);
+        const int zone = m_zones.value(id);
+        if (pos <= first.value(zone, pos) || pos >= last.value(zone, pos)) continue;
         QVariantMap entry{{"moduleId", id}, {"id", id}, {"separator", true}};
         generic.append(entry);
         owners.insert(entryKey(entry), id);
