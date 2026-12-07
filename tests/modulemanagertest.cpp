@@ -186,7 +186,7 @@ private Q_SLOTS:
     void separatorsFollowVisibleBlocks_data()
     {
         QTest::addColumn<QString>("zone");
-        for (const auto key : {"left", "center", "right"}) QTest::newRow(key) << QString::fromLatin1(key);
+        for (const auto key : {"left", "center", "right", "across-zones"}) QTest::newRow(key) << QString::fromLatin1(key);
     }
 
     void separatorsFollowVisibleBlocks()
@@ -204,21 +204,30 @@ private Q_SLOTS:
         tasks.appendRow(pin);
         TaskRows rows(&manager);
         rows.setTaskModel(&tasks);
-        rows.setLayout({{zone, QStringList{"#separator-first", "#pinned", "#separator-middle", unpinned, id, "#separator-last"}}});
+        const QStringList left{"#separator-first", "#pinned", "#separator-middle"};
+        const QStringList center{"#separator-next", unpinned, "#separator-after"};
+        const QStringList right{"#separator-more", id, "#separator-last"};
+        if (zone == "across-zones") rows.setLayout({{"left", left}, {"center", center}, {"right", right}});
+        else rows.setLayout({{zone, left + center + right}});
+        const int block = rows.roleNames().key("dockBlock");
+        const auto blocks = [&] {
+            QStringList result;
+            for (int i = 0; i < rows.rowCount(); ++i) result << rows.index(i, 0).data(block).toString();
+            return result;
+        };
         manager.configure({unpinned}, {});
-        QTRY_COMPARE(rows.rowCount(), 1);
+        QTRY_COMPARE(blocks(), QStringList{"#pinned"});
         tasks.appendRow(new QStandardItem("Running"));
-        QTRY_COMPARE(rows.rowCount(), 3);
-        const int separator = rows.roleNames().key("isSeparator");
-        QVERIFY(rows.index(1, 0).data(separator).toBool());
-        tasks.removeRow(1);
-        QTRY_COMPARE(rows.rowCount(), 1);
+        QTRY_COMPARE(blocks(), (QStringList{"#pinned", "#separator-middle", unpinned}));
         manager.configure({unpinned, id}, {});
-        QTRY_COMPARE(rows.rowCount(), 3);
-        QVERIFY(rows.index(1, 0).data(separator).toBool());
-        tasks.removeRow(0);
-        QTRY_COMPARE(rows.rowCount(), 1);
-        QVERIFY(!rows.index(0, 0).data(separator).toBool());
+        const QStringList both{"#pinned", "#separator-middle", unpinned, "#separator-after", id};
+        QTRY_COMPARE(blocks(), both);
+        tasks.removeRow(1);
+        QTRY_COMPARE(blocks(), (QStringList{"#pinned", "#separator-middle", id}));
+        tasks.appendRow(new QStandardItem("Running again"));
+        QTRY_COMPARE(blocks(), both);
+        tasks.removeRows(0, 2);
+        QTRY_COMPARE(blocks(), QStringList{id});
     }
 
     void migrateExistingModuleProfileOnce()

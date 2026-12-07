@@ -1590,3 +1590,8 @@ that preferences follow the separator across moves and a reload. Reusing a
 deleted ID restores the defaults. The rendering test checks the four styles
 on all edges, the measured gap between neighboring blocks, and restoration
 of the usual bar and spacing.
+
+The module model test places consecutive separators within each zone and
+across all three zones. It checks the surviving separator ID, closes the
+last unpinned window so the two runs merge, then restores that window and
+checks that each boundary recovers its original separator.
