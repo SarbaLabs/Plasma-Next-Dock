@@ -25,6 +25,8 @@ The repository became public on the same day. Anonymous access was verified. Git
 
 ## Maintenance after 1.00.00
 
+- Compact docks keep a stable capsule length while magnification passes between icons. Neighboring icons exchange space together, including across separators.
+
 - Each module can disable hover magnification and lift together, or hide dock indicators independently. Removable media always show mount status. These preferences are saved separately for each dock.
 
 - Arrange modules, pinned applications and explicit separators in three ordered zones. Compact docks keep the zones together and extended docks distribute them along the edge. Separators appear between populated blocks in the same zone or across touching zones. Each separator has its own style and optional space in pixels. Visible marks follow the resting icon row in Free mode. Compact capsule length updates when icon spacing changes with separators present. Adjacent separators share a single slot using the first separator’s settings. Pinned and unpinned applications keep their configured size and scroll independently on overflow. Fixed modules, including Trash, stay in place during scrolling.

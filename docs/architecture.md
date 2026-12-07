@@ -278,8 +278,13 @@ The canvas retains magnification headroom, and input/dodge use the updated capsu
 
 blastRadius (0–8, default 2) controls the number of neighboring icon centers within
 the squared falloff. The existing 2.4-icon denominator is preserved at the default
-(radius + 0.4); radius zero uses a half-icon interval and affects only the nearest
-icon. Fractional pointer positions retain continuous interpolation.
+(radius + 0.4). At radius zero, only the nearest icon stays magnified
+when the pointer stops. Between icon centers the dock interpolates their
+two complete zoom profiles. Separators add distance between these centers
+without becoming targets. Icons that exchange magnification share a frame
+clock, keeping the actual slot widths in step through a reversal. The compact
+capsule reserves the largest wave its eligible icons can display and gives up
+that space when the last magnified icon returns to rest.
 
 AdaptiveLayout computes a bounded sum of falloff weights for the selected radius.
 The same budget caps overlapping animation tails and reserves canvas length before

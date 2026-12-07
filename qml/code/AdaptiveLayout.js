@@ -5,12 +5,38 @@
 function zoomBudget(radius) {
     if (radius === 0) return 1;
     let weight = 1;
-    for (let i = 1; i <= radius; ++i) weight += 2 * Math.pow(1 - i / (radius + 0.4), 2);
+    for (let i = 1; i <= radius; ++i) weight += 2 * centeredWeight(i, radius);
     return Math.max(2, weight);
 }
-function hoverWeight(distance, radius) {
-    const factor = Math.max(0, 1 - Math.abs(distance) / (radius === 0 ? 0.5 : radius + 0.4));
-    return factor * factor;
+function centeredWeight(steps, radius) {
+    const strength = Math.max(0, 1 - steps / (radius + 0.4));
+    return strength * strength;
+}
+function hoverWeight(position, index, radius) {
+    // A zero reach hands the full slot to the nearest icon. The shared
+    // animation crossfades the two when the pointer crosses the midpoint.
+    if (radius === 0) return Math.floor(position + 0.5) === index ? 1 : 0;
+    const left = Math.floor(position);
+    const t = position - left;
+    // Interpolate whole, icon-centered waves. Their sum stays constant
+    // between neighboring icons, including at the middle of the gap.
+    return (1 - t) * centeredWeight(Math.abs(index - left), radius)
+        + t * centeredWeight(Math.abs(index - left - 1), radius);
+}
+// The largest wave this layout can display. A disabled module or a divider
+// contributes no width. Recalculate only when the slots or reach change.
+function peakHoverWeight(eligible, radius) {
+    let peak = 0;
+    for (let i = 0; i < eligible.length; ++i) {
+        if (!eligible[i]) continue;
+        let sum = 1;
+        for (let step = 1; step <= radius; ++step) {
+            const neighbors = Number(!!eligible[i - step]) + Number(!!eligible[i + step]);
+            sum += neighbors * centeredWeight(step, radius);
+        }
+        peak = Math.max(peak, sum);
+    }
+    return peak;
 }
 // Reserve the same zoom budget in the canvas and in animated delegates.
 // The renderer caps animation tails to this same fixed budget.

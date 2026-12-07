@@ -1607,3 +1607,14 @@ each override independently, and checks icon size and lift while hovering a
 neighbor. It checks the three indicator styles and the green and red mount
 status dots using simulated removable volumes. The module editor test reopens
 the dialog and checks that changing either option preserves other module settings.
+
+The compact hover regression sweeps and reverses across neighboring icons,
+including across a separator, while measuring capsule length and both distant
+icons along the dock axis. It checks horizontal and vertical layouts, a zero
+neighbor radius, entry into a fixed-size module, and return to the resting
+length. The midpoint uses the actual centers of differently sized icons.
+
+On CachyOS Wayland, the same five pointer positions on the installed dock
+formerly gave painted capsule spans of 358–364 pixels. With the change, all
+five measured 366 pixels. Moving the pointer away restored the original 336
+pixels. The profile used 26 px icons, 200% zoom and one neighbor.
