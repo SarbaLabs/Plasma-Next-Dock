@@ -113,4 +113,13 @@
         <property key="isBlank">true</property>
         <property key="label">Blank CD</property>
     </device>
+    <device udi="/org/kde/solid/fakehw/iso">
+        <property key="interfaces">Block,StorageVolume,StorageAccess</property>
+        <property key="BackingFile">/tmp/image.iso</property>
+        <property key="usage">filesystem</property>
+        <property key="fsType">iso9660</property>
+        <property key="label">Test image</property>
+        <property key="isMounted">false</property>
+        <property key="mountPoint">/tmp/image</property>
+    </device>
 </machine>

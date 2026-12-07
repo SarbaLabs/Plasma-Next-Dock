@@ -23,6 +23,31 @@ namespace {
 const QString service = QStringLiteral("org.freedesktop.UDisks2");
 const QString driveInterface = service + QStringLiteral(".Drive");
 
+// Hybrid images can expose the optical filesystem on a partition. UDisks
+// owns the loop mapping on the parent block, not on that partition.
+Solid::Device loopForBlock(const Solid::Device &block)
+{
+    const auto *properties = block.as<Solid::GenericInterface>();
+    if (!properties) return Solid::Device();
+    if (!properties->property(QStringLiteral("BackingFile")).toByteArray().isEmpty()) return block;
+    const auto table = properties->property(QStringLiteral("Table")).value<QDBusObjectPath>().path();
+    if (table.isEmpty() || table == QLatin1String("/")) return Solid::Device();
+    Solid::Device parent(table);
+    const auto *parentProperties = parent.as<Solid::GenericInterface>();
+    if (parentProperties && !parentProperties->property(QStringLiteral("BackingFile")).toByteArray().isEmpty())
+        return parent;
+    return Solid::Device();
+}
+
+Solid::Device isoLoop(const Solid::Device &volume)
+{
+    const auto *filesystem = volume.as<Solid::StorageVolume>();
+    if (!filesystem || !volume.is<Solid::StorageAccess>()) return Solid::Device();
+    if (filesystem->fsType() != QLatin1String("iso9660") && filesystem->fsType() != QLatin1String("udf"))
+        return Solid::Device();
+    return loopForBlock(volume);
+}
+
 Solid::Device removableDrive(const Solid::Device &volume)
 {
     if (!volume.is<Solid::OpticalDisc>()) {
@@ -72,6 +97,7 @@ struct DriveState : QObject
 {
     QString removal;
     bool removing = false;
+    QPersistentModelIndex detachAfterUnmount;
 };
 
 class UsbStorage : public QObject
@@ -102,6 +128,19 @@ public:
             if (openAfterMount.removeAll(idx) && success) openVolume(places.url(idx));
             refresh();
         });
+        connect(&places, &KFilePlacesModel::teardownDone, this, [this](const QModelIndex &idx, Solid::ErrorType error) {
+            if (!idx.isValid()) return;
+            const auto volume = places.deviceForIndex(idx);
+            const auto loop = isoLoop(volume);
+            auto *state = drives.value(loop.udi());
+            if (!state || state->detachAfterUnmount != idx) return;
+            state->detachAfterUnmount = QPersistentModelIndex();
+            state->removing = false;
+            if (error == Solid::NoError && !volume.as<Solid::StorageAccess>()->isAccessible()
+                && !otherMountedVolume(loop, volume.udi()))
+                removeDevice(loop, state);
+            refresh();
+        });
         refresh();
     }
 
@@ -113,12 +152,22 @@ public:
         const auto idx = indexes.value(id);
         if (!idx.isValid() && !discs.contains(id)) return;
         const auto volume = idx.isValid() ? places.deviceForIndex(idx) : Solid::Device(id);
-        const auto drive = removableDrive(volume);
+        const auto loop = isoLoop(volume);
+        const auto drive = loop.isValid() ? loop : removableDrive(volume);
         auto *state = drives.value(drive.udi());
         if (!state || state->removing) return;
         const bool mountable = idx.isValid() && volume.is<Solid::StorageAccess>();
         const auto access = places.deviceAccessibility(idx);
-        if (action == "remove" && idx.isValid() && volume.parent().is<Solid::OpticalDrive>()) {
+        if (action == "remove" && loop.isValid()) {
+            if (otherMountedVolume(loop, id)) return;
+            if (access == KFilePlacesModel::Accessible && places.isTeardownAllowed(idx)) {
+                state->detachAfterUnmount = idx;
+                state->removing = true;
+                places.requestTeardown(idx);
+            } else if (access == KFilePlacesModel::SetupNeeded) {
+                removeDevice(loop, state);
+            }
+        } else if (action == "remove" && idx.isValid() && volume.parent().is<Solid::OpticalDrive>()) {
             // KDE handles unmount-before-eject and reports busy or denied requests.
             if (access == KFilePlacesModel::Accessible || access == KFilePlacesModel::SetupNeeded)
                 places.requestEject(idx);
@@ -132,30 +181,51 @@ public:
         } else if (access == KFilePlacesModel::Accessible && action == "unmount" && places.isTeardownAllowed(idx)) {
             places.requestTeardown(idx);
         } else if (action == "remove" && !state->removal.isEmpty() && !inUse.contains(drive.udi())) {
-            state->removing = true;
-            auto msg = QDBusMessage::createMethodCall(service, drive.udi(), driveInterface, state->removal);
-            msg << QVariantMap();
-            msg.setInteractiveAuthorizationAllowed(true);
-            auto *watch = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(msg), state);
-            connect(watch, &QDBusPendingCallWatcher::finished, this, [this, watch, state] {
-                QDBusPendingReply<> reply = *watch;
-                state->removing = false;
-                watch->deleteLater();
-                if (reply.isError()) showError(reply.error().message().toHtmlEscaped());
-                refresh();
-            });
+            removeDevice(drive, state);
         }
         refresh();
     }
 Q_SIGNALS:
     void changed();
 private:
-    DriveState *observeDrive(const QString &udi, bool optical)
+    bool otherMountedVolume(const Solid::Device &loop, const QString &id) const
+    {
+        for (int i = 0; i < places.rowCount(); ++i) {
+            const auto sibling = places.deviceForIndex(places.index(i, 0));
+            const auto *access = sibling.as<Solid::StorageAccess>();
+            if (sibling.udi() != id && access && access->isAccessible() && loopForBlock(sibling).udi() == loop.udi())
+                return true;
+        }
+        return false;
+    }
+
+    void removeDevice(const Solid::Device &drive, DriveState *state)
+    {
+        state->removing = true;
+        const auto interface = state->removal == QLatin1String("Delete") ? service + QStringLiteral(".Loop") : driveInterface;
+        auto msg = QDBusMessage::createMethodCall(service, drive.udi(), interface, state->removal);
+        msg << QVariantMap();
+        msg.setInteractiveAuthorizationAllowed(true);
+        auto *watch = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(msg), state);
+        connect(watch, &QDBusPendingCallWatcher::finished, this, [this, watch, state] {
+            QDBusPendingReply<> reply = *watch;
+            state->removing = false;
+            watch->deleteLater();
+            if (reply.isError()) showError(reply.error().message().toHtmlEscaped());
+            refresh();
+        });
+    }
+
+    DriveState *observeDrive(const QString &udi, bool optical, bool loop)
     {
         if (auto *existing = drives.value(udi)) return existing;
         auto *state = new DriveState;
         state->setParent(this);
         drives.insert(udi, state);
+        if (loop) {
+            state->removal = QStringLiteral("Delete");
+            return state;
+        }
         // Solid handles mounting through Places. UDisks additionally advertises
         // whether this physical drive supports power-off or media ejection.
         if (!udi.startsWith("/org/freedesktop/UDisks2/drives/")) return state;
@@ -184,16 +254,17 @@ private:
         QSet<QString> present;
         QVariantList rows;
         const auto append = [&](const Solid::Device &volume, const QModelIndex &idx) {
-            const auto drive = removableDrive(volume);
+            const auto loop = isoLoop(volume);
+            const auto drive = loop.isValid() ? loop : removableDrive(volume);
             if (!drive.isValid()) return;
             indexes.insert(volume.udi(), idx);
             present.insert(drive.udi());
-            const bool optical = drive.as<Solid::StorageDrive>()->driveType() == Solid::StorageDrive::CdromDrive || volume.is<Solid::OpticalDisc>();
+            const bool optical = loop.isValid() || drive.as<Solid::StorageDrive>()->driveType() == Solid::StorageDrive::CdromDrive || volume.is<Solid::OpticalDisc>();
             const bool mountable = idx.isValid() && volume.is<Solid::StorageAccess>();
-            auto *state = observeDrive(drive.udi(), optical);
+            auto *state = observeDrive(drive.udi(), optical, loop.isValid());
             const auto access = places.deviceAccessibility(idx);
             const bool mounted = mountable && access == KFilePlacesModel::Accessible;
-            if ((mountable && access != KFilePlacesModel::SetupNeeded) || drive.as<Solid::StorageDrive>()->isInUse())
+            if ((mountable && access != KFilePlacesModel::SetupNeeded) || (!loop.isValid() && drive.as<Solid::StorageDrive>()->isInUse()))
                 inUse.insert(drive.udi());
             QString icon = idx.isValid() ? idx.data(KFilePlacesModel::IconNameRole).toString() : volume.icon();
             if (optical && !icon.startsWith(QLatin1String("media-optical"))) icon = QStringLiteral("media-optical");
@@ -205,6 +276,7 @@ private:
                                     {"mountable", mountable}, {"canOpen", mountable || (idx.isValid() && places.url(idx).scheme() == QLatin1String("audiocd"))},
                                     {"mounted", mounted}, {"canUnmount", mounted && places.isTeardownAllowed(idx)},
                                     {"busy", state->removing || (mountable && !mounted && access != KFilePlacesModel::SetupNeeded)},
+                                    {"detachAllowed", loop.isValid() && !otherMountedVolume(loop, volume.udi()) && (!mounted || places.isTeardownAllowed(idx))},
                                     {"nativeEject", idx.isValid() && volume.parent().is<Solid::OpticalDrive>()},
                                     {"removal", state->removal}});
         };
@@ -226,7 +298,8 @@ private:
             const bool driveAvailable = !inUse.contains(data.take("drive").toString());
             const bool nativeEject = data.take("nativeEject").toBool();
             if (nativeEject) data.insert("removal", QStringLiteral("Eject"));
-            data.insert("canRemove", nativeEject || driveAvailable);
+            const bool detachAllowed = data.take("detachAllowed").toBool();
+            data.insert("canRemove", data["removal"] == QLatin1String("Delete") ? detachAllowed : nativeEject || driveAvailable);
             row = data;
         }
         if (rows == volumes) return;

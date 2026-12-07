@@ -1548,3 +1548,9 @@ On the CachyOS Wayland desktop, a dock using the isolated fixture showed disc
 icons for the data disc and blank disc. Mounting the data disc changed its
 indicator to green and made both **Unmount** and **Eject** available at once.
 This checks the actual menu with simulated media, not a physical tray.
+
+On CachyOS Wayland, a disposable ISO 9660 image in the user's home directory
+was attached read-only via UDisks. The running dock showed a disc icon.
+Mount and Unmount changed the mount point and indicator while retaining the
+entry. After mounting again, Eject removed the loop mapping and the dock entry;
+the backing file retained its original SHA-256 digest.
