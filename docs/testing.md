@@ -1601,3 +1601,9 @@ The compact separator spacing regression changes only icon spacing from 10 to
 30 logical pixels and back. It compares the painted capsule length with the
 span from the first to the last slot plus the two end paddings, for both
 default and custom separator widths.
+
+The module appearance regression hovers pinned and unpinned entries, changes
+each override independently, and checks icon size and lift while hovering a
+neighbor. It checks the three indicator styles and the green and red mount
+status dots using simulated removable volumes. The module editor test reopens
+the dialog and checks that changing either option preserves other module settings.

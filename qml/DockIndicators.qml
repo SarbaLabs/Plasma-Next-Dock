@@ -15,6 +15,7 @@ Item {
     property int edge: 0
     property real padding: 10
     property bool hovered: false
+    property bool enabledForModule: true
     // Background follows the inward icon envelope; the outward edge stays fixed.
     property real decorationExtent: edge < 2 ? height : width
     readonly property real decorationExtra: Math.max(0, decorationExtent - (edge < 2 ? height : width))
@@ -24,8 +25,8 @@ Item {
     readonly property int mode: Logic.mode(configuration)
     readonly property bool running: !!task.IsWindow || !!task.IsGroupParent
     readonly property int windowCount: Logic.count(running, !!task.IsGroupParent, task.ChildCount)
-    readonly property bool decorations: Logic.nativeEnabled(configuration.taskDecorations, mode, false)
-    readonly property bool groupSymbol: Logic.nativeEnabled(configuration.nativeGroupIndicator, mode, false) && windowCount > 1
+    readonly property bool decorations: enabledForModule && Logic.nativeEnabled(configuration.taskDecorations, mode, false)
+    readonly property bool groupSymbol: enabledForModule && Logic.nativeEnabled(configuration.nativeGroupIndicator, mode, false) && windowCount > 1
     readonly property string state: task.IsDemandingAttention ? "attention" : task.IsActive ? "focus" : task.IsMinimized ? "minimized" : running ? "normal" : "launcher"
     function prefixesFor(state) { return [["south-", "north-", "west-", "east-"][edge] + state, state]; }
     readonly property var prefixes: hovered ? prefixesFor(state + "-hover").concat(prefixesFor("hover"), prefixesFor(state)) : prefixesFor(state)
@@ -43,12 +44,12 @@ Item {
     Loader {
         x: -root.framePadX; y: -root.framePadY
         width: root.width + 2 * root.framePadX; height: root.height + 2 * root.framePadY
-        active: root.mode === 1 && root.running && !root.decorations
+        active: root.enabledForModule && root.mode === 1 && root.running && !root.decorations
         sourceComponent: NativeTaskIndicator { edge: root.edge; prefixes: root.prefixes }
     }
     Loader {
         anchors.fill: parent
-        active: root.mode === 2 && root.running && Logic.flag(root.configuration, "customIndicatorsEnabled", true)
+        active: root.enabledForModule && root.mode === 2 && root.running && Logic.flag(root.configuration, "customIndicatorsEnabled", true)
         sourceComponent: CustomIndicators {
             objectName: "customTaskIndicators"
             configuration: root.configuration

@@ -1109,3 +1109,18 @@ msgstr "Invisible"
 
 msgid "Default"
 msgstr "Par défaut"
+
+msgid "Module appearance: %1"
+msgstr "Apparence du module : %1"
+
+msgid "Module appearance…"
+msgstr "Apparence du module…"
+
+msgid "Magnify and lift icons on hover"
+msgstr "Grossir et soulever les icônes au survol"
+
+msgid "Show dock indicators"
+msgstr "Afficher les indicateurs du dock"
+
+msgid "Mount status dots are always visible."
+msgstr "Les pastilles d’état de montage restent toujours visibles."

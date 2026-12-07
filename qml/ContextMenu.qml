@@ -21,7 +21,7 @@ Item {
     property var source: null
     property var moduleEntry: null
     property var moduleInfo: ({})
-    signal configureModuleRequested(var moduleInfo)
+    signal configureModuleRequested(var moduleInfo, bool appearance)
     property string launcherUrl: ""
     property bool allPlaces: false
     readonly property bool visibleMenu: activeMenu !== null && activeMenu.status === PlasmaExtras.Menu.Open
@@ -184,10 +184,12 @@ Item {
         }
         if (moduleEntry?.actions?.length) addModuleActions(menu, moduleEntry.actions, moduleEntry);
         separator(menu);
-        if ((menuTarget.valid || moduleEntry) && moduleInfo.settingsUrl) {
+        if ((menuTarget.valid || moduleEntry) && moduleInfo.id) {
             const owner = moduleInfo;
-            add(menu, i18n("Configure module: %1…", owner.name), "configure",
-                () => controller.configureModuleRequested(owner));
+            add(menu, i18n("Module appearance…"), "preferences-desktop-effects",
+                () => controller.configureModuleRequested(owner, true));
+            if (owner.settingsUrl) add(menu, i18n("Configure module: %1…", owner.name), "configure",
+                () => controller.configureModuleRequested(owner, false));
         }
         add(menu, i18n("Configure Plasma Next Dock…"), "configure", () => dockSettings.configure());
         add(menu, i18n("Quit Plasma Next Dock"), "application-exit", () => Qt.quit());

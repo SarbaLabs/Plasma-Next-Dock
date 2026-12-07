@@ -18,6 +18,38 @@ TestCase {
         }
         function apply(changes) { values = Object.assign({}, values, changes); }
     }
+    function test_moduleAppearanceDialog() {
+        const usb = "org.sarbalabs.usb";
+        const saved = profile.values;
+        const catalog = {[usb]: {id: usb, name: "Removable media"}};
+        profile.values = {moduleZones: {left: [], center: ["#pinned"], right: [usb]},
+            moduleSettings: {[usb]: {existing: 42}}};
+        try {
+            const page = createTemporaryObject(Qt.createComponent("qrc:/qml/ModulesSettings.qml"), test,
+                {width, height, profile, catalog});
+            const button = findChild(page, "appearance-" + usb);
+            verify(button.visible);
+            verify(!findChild(page, "appearance-#pinned").visible);
+            waitForRendering(page);
+            mouseClick(button);
+            tryVerify(() => !!findChild(page, "moduleAppearanceWindow"));
+            const dialog = findChild(page, "moduleAppearanceWindow");
+            verify(dialog && dialog.visible && dialog.removableMedia);
+            const hover = findChild(dialog, "moduleHoverControl");
+            const indicators = findChild(dialog, "moduleIndicatorControl");
+            verify(hover.checked && indicators.checked);
+            mouseClick(hover);
+            verify(!hover.checked && indicators.checked);
+            mouseClick(indicators);
+            compare(profile.values.moduleSettings[usb], {existing: 42, dockHoverEnabled: false, dockIndicatorsEnabled: false});
+            dialog.close();
+            mouseClick(button);
+            const reopened = findChild(page, "moduleAppearanceWindow");
+            verify(!findChild(reopened, "moduleHoverControl").checked);
+            verify(!findChild(reopened, "moduleIndicatorControl").checked);
+            reopened.close();
+        } finally { profile.values = saved; }
+    }
     function test_dragAcrossAndWithinColumns() {
         const page = createTemporaryObject(Qt.createComponent("qrc:/qml/ModulesSettings.qml"), test,
             {width: width, height: height, profile: profile, catalog: {a: {name: "A"}, b: {name: "B"}, c: {name: "C"}}});

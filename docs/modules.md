@@ -91,6 +91,12 @@ The host opens the window on demand from the context menu of a task contributed 
 
 To try the counter, restart after installing the example and enable it in **Modules**.
 The gear opens a package’s settings even if it is disabled or has no visible entries.
+The effects button opens **Module appearance**, also available from the entry’s
+context menu. The host reserves two boolean keys in the module’s configuration:
+`dockHoverEnabled` controls hover magnification and lift together, and
+`dockIndicatorsEnabled` controls dock indicators. Both default to true.
+The pinned block always uses the dock-wide settings. Mount status dots remain
+visible on removable media with either setting.
 
 Each profile persists the physical block order in the left, center and right
 lists of `moduleZones`. The disabled list records which modules are switched
