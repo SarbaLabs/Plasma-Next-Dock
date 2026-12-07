@@ -16,7 +16,7 @@ Open **Modules** and drag a module between the three columns. The top entry of e
 - **Unpinned applications.** Show running applications that have no launcher on this dock. Configure sorting from the module’s context menu. Drag one of its applications into the pinned area to keep it.
 - **Folders.** Add a directory from Dolphin. Drop files on an existing folder shortcut to copy them into it. To insert a new folder shortcut at a specific position, hold the dragged folder over the dock for two seconds, then drop it in the gap. In manual sort mode, you can reorder shortcuts on the dock.
 - **Trash.** Drop external files here to move them to Trash. Dragging a pinned launcher or a folder shortcut from the dock onto Trash removes the shortcut.
-- **USB storage.** The module shows removable volumes and their mount state. Drag a mounted volume onto Trash to unmount it. For an unmounted volume, the dock offers safe removal when the device is eligible.
+- **Removable media.** USB sticks and external disks show one entry per usable volume, with its mount state. Inserted optical discs use a disc icon. On a mounted data disc, **Unmount** leaves it in the drive and **Eject** asks KDE to unmount it and open the tray. An attached ISO image also appears as a disc. **Unmount** closes its filesystem. **Eject** detaches the image from the system and leaves the ISO file on disk. A disc without a filesystem has no mount action or mount indicator. Drag a mounted volume onto Trash to unmount it. For an unmounted volume, the dock offers safe removal when the device is eligible.
 
 ## Switch windows and drop documents
 
