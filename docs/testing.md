@@ -1596,3 +1596,8 @@ The module model test places consecutive separators within each zone and
 across all three zones. It checks the surviving separator ID, closes the
 last unpinned window so the two runs merge, then restores that window and
 checks that each boundary recovers its original separator.
+
+The compact separator spacing regression changes only icon spacing from 10 to
+30 logical pixels and back. It compares the painted capsule length with the
+span from the first to the last slot plus the two end paddings, for both
+default and custom separator widths.

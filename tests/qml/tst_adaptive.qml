@@ -94,6 +94,36 @@ TestCase {
             }
         } finally { testEnvironment.behaviorOptions({iconSize: original}); }
     }
+    function test_compactSeparatorSpacing_data() {
+        return [{tag: "default", space: 0}, {tag: "custom", space: 35}];
+    }
+    function test_compactSeparatorSpacing(data) {
+        const root = dock.item;
+        const tasks = findChild(root, "taskSourceLoader").item.tasks;
+        const capsule = findChild(root, "capsuleBackground");
+        const options = {extendDock: false, edge: 0, zoom: 1, iconSpacing: 10,
+            moduleSettings: {"#separator-1": {space: data.space}}};
+        const saved = {};
+        for (const key of Object.keys(options)) saved[key] = dockOptions[key];
+        try {
+            testEnvironment.behaviorOptions(options);
+            tasks.insert(0, {dockBlock: "menu", dockZone: -1});
+            tasks.insert(1, {dockBlock: "#separator-1", dockZone: -1, isSeparator: true});
+            tryCompare(root, "layoutCount", tasks.count);
+            const first = findChild(root, "task0");
+            const after = findChild(root, "task2");
+            const last = findChild(root, "task" + (tasks.count - 1));
+            for (const spacing of [10, 30, 10]) {
+                testEnvironment.behaviorOptions({iconSpacing: spacing});
+                fuzzyCompare(after.mapToItem(first, 0, 0).x - first.width, data.space || 6 + 2 * spacing, 0.01);
+                const span = last.mapToItem(first, last.width, 0).x;
+                fuzzyCompare(capsule.width, span + 2 * root.endPadding, 0.01);
+            }
+        } finally {
+            tasks.remove(0, 2);
+            testEnvironment.behaviorOptions(saved);
+        }
+    }
     function test_radiusBudgetAndLift() {
         for (let r = 0; r <= 8; ++r) {
             for (let p = 0; p < 1; p += 0.05) {

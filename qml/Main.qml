@@ -26,30 +26,33 @@ Item {
     // Coalesce launcher-to-window row replacement before resizing the surface.
     property int layoutCount: 0
     property int separators: 0
-    property real separatorSpace: 0
+    property int separatorWidths: 0
+    property int gapsReplacedBySeparators: 0
+    // Each separator adds a slot gap. A custom width already includes its adjacent gaps.
+    readonly property real separatorSpace: separatorWidths
+        + (separators - gapsReplacedBySeparators) * (dockOptions.iconSpacing ?? 10)
     property int modelRevision: 0
     function syncTaskCount() {
         ++modelRevision;
         layoutCount = repeater.count;
-        let leading = 0, trailing = 0, boundaries = 0, space = 0;
+        let leading = 0, trailing = 0, boundaries = 0, widths = 0, replacedGaps = 0;
         let previousCustomSpace = false;
-        const spacing = dockOptions.iconSpacing ?? 10;
         for (let row = 0; row < layoutCount; ++row) {
             const slot = repeater.slotAt(row);
             if (slot?.zone < 0) ++leading;
             if (slot?.zone > 0) ++trailing;
             if (slot?.separator) {
                 ++boundaries;
-                space += (slot.customSpace || 6) + spacing;
+                widths += slot.customSpace || 6;
             }
-            // A custom space includes the gaps on both sides of its slot.
-            if (row > 0 && (slot?.customSpace || previousCustomSpace)) space -= spacing;
+            if (row > 0 && (slot?.customSpace || previousCustomSpace)) ++replacedGaps;
             previousCustomSpace = !!slot?.customSpace;
         }
         leadingCount = leading;
         trailingCount = trailing;
         separators = boundaries;
-        separatorSpace = space;
+        separatorWidths = widths;
+        gapsReplacedBySeparators = replacedGaps;
         syncAnimatedWeight();
     }
     property int leadingCount: 0
