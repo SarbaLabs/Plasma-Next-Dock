@@ -28,21 +28,34 @@ Item {
     property int separators: 0
     function syncTaskCount() {
         layoutCount = repeater.count;
-        let leading = 0, trailing = 0, boundaries = 0;
+        let leading = 0, trailing = 0, boundaries = 0, leftLines = 0, rightLines = 0;
         for (let row = 0; row < layoutCount; ++row) {
             const slot = repeater.slotAt(row);
             if (slot?.zone < 0) ++leading;
             if (slot?.zone > 0) ++trailing;
-            if (slot?.separatorAfter) ++boundaries;
+            if (slot?.separator) {
+                ++boundaries;
+                if (slot.zone < 0) ++leftLines;
+                if (slot.zone > 0) ++rightLines;
+            }
         }
         leadingCount = leading;
         trailingCount = trailing;
         separators = boundaries;
+        leadingSeparators = leftLines;
+        trailingSeparators = rightLines;
         syncAnimatedWeight();
     }
     property int leadingCount: 0
     property int trailingCount: 0
-    readonly property bool split: extended && !!dockOptions.splitExtendedDock
+    property int leadingSeparators: 0
+    property int trailingSeparators: 0
+    readonly property var zones: dockOptions.moduleZones || {left: [], center: ["#pinned"], right: []}
+    readonly property var blocks: [...zones.left, ...zones.center, ...zones.right]
+    function zoneOf(id) {
+        return zones.left.includes(id) ? -1 : zones.right.includes(id) ? 1 : 0;
+    }
+    readonly property bool split: extended
     readonly property bool extended: dockOptions.extendDock ?? false
     readonly property real outputLength: vertical ? outputSize.height : outputSize.width
     // Keep one icon accessible when moving a profile to a much smaller output.
@@ -53,14 +66,14 @@ Item {
     // Retain room for an icon even if a saved margin exceeds the new output.
     readonly property int effectiveAlignmentMargin: extended || (dockOptions.dockAlignment ?? 1) === 1 ? 0
         : Math.min(dockOptions.alignmentMargin ?? 0, Math.max(0, Math.floor(availableLength - dockOptions.iconSize)))
-    readonly property var layoutMetrics: Adaptive.metrics(layoutCount, dockOptions.iconSize,
+    readonly property var layoutMetrics: Adaptive.metrics(layoutCount - separators, dockOptions.iconSize,
         dockOptions.zoom, availableLength - effectiveAlignmentMargin,
         (vertical ? outputSize.width : outputSize.height) - (dockOptions.borderWidth ?? 1),
         dockOptions.spacing === undefined ? 8 : dockOptions.spacing,
         dockOptions.iconSpacing === undefined ? 10 : dockOptions.iconSpacing,
         dockOptions.horizontalPadding === undefined ? 12 : dockOptions.horizontalPadding,
         dockOptions.freeLayout ? 0 : (dockOptions.verticalPadding ?? 10),
-        blastRadius, dockOptions.hoverLift === undefined ? 0 : dockOptions.hoverLift, bounceHeight, separators * 6,
+        blastRadius, dockOptions.hoverLift === undefined ? 0 : dockOptions.hoverLift, bounceHeight, separators * 6 + Math.min(separators, Math.max(0, layoutCount - 1)) * (dockOptions.iconSpacing ?? 10),
         dockOptions.freeLayout ? dockOptions.capsuleThickness : 0, dockOptions.iconOffset ?? 0,
         split ? leadingCount + trailingCount : 0)
     readonly property real fitScale: layoutMetrics.scale
@@ -137,7 +150,10 @@ Item {
         if (!keyboardActive && previewPanel.keyboardOwner) previewPanel.dismiss();
         refreshHover();
     }
-    function selectKeyboardRow(row) {
+    function selectKeyboardRow(row, step = 1) {
+        for (let n = 0; n < repeater.count && repeater.slotAt(row)?.separator; ++n)
+            row = (row + step + repeater.count) % repeater.count;
+        if (repeater.slotAt(row)?.separator) { keyboardItem = null; return; }
         keyboardItem = repeater.slotAt(row);
         if (!keyboardItem || (split && keyboardItem.zone !== 0)) return;
         const icon = keyboardItem.iconItem;
@@ -178,7 +194,7 @@ Item {
         switch (event.key) {
         case Qt.Key_Escape: keyboardItem = null; break;
         case Qt.Key_Home: selectKeyboardRow(0); break;
-        case Qt.Key_End: selectKeyboardRow(repeater.count - 1); break;
+        case Qt.Key_End: selectKeyboardRow(repeater.count - 1, -1); break;
         case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space:
             if (event.isAutoRepeat) break;
             if (selected.model.IsGroupParent) previewPanel.showForKeyboard(selected.previewOwner);
@@ -189,7 +205,7 @@ Item {
             const previous = vertical ? Qt.Key_Up : Qt.Key_Left;
             if (event.key !== next && event.key !== previous) return;
             const delta = event.key === next ? 1 : -1;
-            selectKeyboardRow((index + delta + repeater.count) % repeater.count);
+            selectKeyboardRow((index + delta + repeater.count) % repeater.count, delta);
         }
         }
         event.accepted = true;
@@ -210,7 +226,7 @@ Item {
         let distance = Infinity;
         for (let i = 0; i < repeater.count; ++i) {
             const slot = repeater.slotAt(i);
-            if (!slot || (split && !slot.zone && !viewport.contains(viewport.mapFromItem(root, position)))) continue;
+            if (!slot || slot.separator || (split && !slot.zone && !viewport.contains(viewport.mapFromItem(root, position)))) continue;
             const p = slot.inputItem.mapFromItem(root, position.x, position.y);
             if (!nearest && p.x >= 0 && p.y >= 0 && p.x < slot.inputItem.width && p.y < slot.inputItem.height) return i;
             const center = slot.iconItem.mapToItem(root, slot.iconItem.width / 2, slot.iconItem.height / 2);
@@ -262,7 +278,7 @@ Item {
     function syncAnimatedWeight() {
         let sum = 0, leading = 0, trailing = 0;
         for (let row = 0; row < repeater.count; ++row) {
-            const slot = repeater.slotAt(row);
+            const slot = repeater.itemAt(row)?.visualSlot;
             const weight = slot?.animatedFactor ?? 0;
             sum += weight;
             if (slot?.zone < 0) leading += weight;
@@ -340,7 +356,7 @@ Item {
         let fraction = 0;
         for (let i = 0; i < repeater.count; ++i) {
             const slot = repeater.slotAt(i);
-            if (!slot) continue;
+            if (!slot || slot.separator) continue;
             if (split && slot.zone && viewport.contains(viewport.mapFromItem(root, position))) continue;
             if (split && !slot.zone) {
                 if (!viewport.contains(viewport.mapFromItem(root, position))) continue;
@@ -536,17 +552,16 @@ Item {
         readonly property real gap: taskRow.spacing + 6 * root.fitScale
         // Pinning can replace or move a delegate without changing the row count.
         // Compute each zone from its members, independently of Row's polish pass.
-        function zoneWidth(count, weight) {
-            return count * root.base + Math.max(0, count - 1) * taskRow.spacing
+        function zoneWidth(count, weight, lines) {
+            return (count - lines) * root.base + lines * 6 * root.fitScale + Math.max(0, count - 1) * taskRow.spacing
                 + weight * (root.maximum - root.base) * root.zoomBudgetScale;
         }
-        readonly property real leftWidth: zoneWidth(root.leadingCount, root.leadingWeight)
-        readonly property real rightWidth: zoneWidth(root.trailingCount, root.trailingWeight)
+        readonly property real leftWidth: zoneWidth(root.leadingCount, root.leadingWeight, root.leadingSeparators)
+        readonly property real rightWidth: zoneWidth(root.trailingCount, root.trailingWeight, root.trailingSeparators)
         readonly property real centerStart: root.leadingCount ? leftWidth + taskRow.spacing : 0
         readonly property real centerWidth: zoneWidth(root.layoutCount - root.leadingCount - root.trailingCount,
-            Math.max(0, root.animatedWeight - root.leadingWeight - root.trailingWeight))
-        readonly property int previewZone: !externalDrop.preview?.moduleId ? 0
-            : (dockOptions.moduleZones?.left ?? []).includes(externalDrop.preview.moduleId) ? -1 : 1
+            Math.max(0, root.animatedWeight - root.leadingWeight - root.trailingWeight), root.separators - root.leadingSeparators - root.trailingSeparators)
+        readonly property int previewZone: root.zoneOf(externalDrop.preview?.moduleId || "#pinned")
         readonly property real leftInset: root.endPadding + (root.leadingCount ? leftWidth + gap : 0)
             + (previewZone < 0 ? root.insertionSpace : 0)
         readonly property real rightInset: root.endPadding + (root.trailingCount ? rightWidth + gap : 0)
@@ -556,7 +571,7 @@ Item {
         onRightWidthChanged: root.queueGeometry()
         onCenterSpanChanged: root.queueGeometry()
         readonly property real centerOffset: Math.max(0, Math.min(viewport.width - centerSpan,
-            (width - centerSpan) * root.alignmentFactor - leftInset))
+            (width - centerSpan) / 2 - leftInset))
         Flickable {
             id: viewport
             objectName: "taskViewport"
@@ -613,7 +628,8 @@ Item {
                             onZoneChanged: Qt.callLater(root.syncTaskCount)
                             readonly property int nativeIndex: root.taskRows ? model.nativeTaskRow : index
                             readonly property var entry: root.taskRows ? model.moduleEntry : null
-                            readonly property bool separatorAfter: !root.split && root.taskRows ? !!model.separatorAfter : false
+                            readonly property bool separator: !!model.isSeparator
+                            readonly property string block: model.dockBlock || (pinned ? "#pinned" : "")
                             // Keep logical slots fixed while their artwork makes room for the drop.
                             z: root.dragIndex === index ? 1 : 0
                             transform: Translate {
@@ -633,7 +649,7 @@ Item {
                                     NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
                                 }
                             }
-                            onSeparatorAfterChanged: Qt.callLater(root.syncTaskCount)
+                            onSeparatorChanged: Qt.callLater(root.syncTaskCount)
                             function activateEntry() {
                                 if (entry?.popup) modulePopup.openEntry(entry, icon);
                                 else if (entry) dockModules.activate(entry.moduleId, entry.id);
@@ -642,7 +658,7 @@ Item {
                             readonly property bool taskHovered: !root.dragging && ((root.hovering && root.pointerTask === slot)
                                 || (externalDrop.containsDrag && externalDrop.kind === "documents" && dropTarget.valid && dropTarget.index.row === nativeIndex))
                             onTaskHoveredChanged: if (taskHovered) root.applicationColor = colorLoader.item ? colorLoader.item.dominant : Kirigami.Theme.highlightColor
-                            readonly property real factor: root.hovering && !root.dragging
+                            readonly property real factor: !separator && root.hovering && !root.dragging
                                 && (!root.split || slot.zone === root.pointerTask?.zone) ? Adaptive.hoverWeight(root.pointerIndex - index, root.blastRadius) : 0
                             function restoreZoom() {
                                 // A replacement can arrive at a different row. Reconcile
@@ -702,22 +718,13 @@ Item {
                             }
                             onLaunchKeyChanged: { Qt.callLater(root.remapPointer); Qt.callLater(root.resumeLaunchFeedback); }
                             Component.onCompleted: { animatedFactor = factor; componentReady = true; Qt.callLater(root.remapPointer); Qt.callLater(root.resumeLaunchFeedback); }
-                            width: size + (separatorAfter ? 6 * root.fitScale : 0)
+                            width: separator ? 6 * root.fitScale : size
                             Rectangle {
-                                visible: slot.separatorAfter
+                                visible: slot.separator
                                 objectName: "moduleSeparator" + slot.index
                                 width: Math.max(1, root.fitScale)
                                 height: root.base * 0.65
-                                // Keep an appended shortcut on its own side of the separator.
-                                property real previewOffset: root.insertionRow === slot.index + 1
-                                    && (externalDrop.kind === "applications" ? slot.pinned
-                                        : externalDrop.preview?.moduleId && externalDrop.preview.moduleId === slot.entry?.moduleId)
-                                    ? root.insertionStride : 0
-                                Behavior on previewOffset {
-                                    enabled: externalDrop.located
-                                    NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
-                                }
-                                x: previewOffset + slot.size + (slot.width - slot.size + taskRow.spacing - width) / 2
+                                anchors.horizontalCenter: parent.horizontalCenter
                                 y: (dockOptions.edge === 1 || dockOptions.edge === 3)
                                     ? root.iconEdge + (root.base - height) / 2
                                     : slot.height - root.iconEdge - (root.base + height) / 2
@@ -730,6 +737,7 @@ Item {
                             // Follow the slot along the dock, but keep the capsule's
                             // resting cross-axis geometry throughout icon magnification.
                             Item {
+                                visible: !slot.separator
                                 width: slot.size
                                 height: dockOptions.freeLayout ? root.barThickness : root.base
                                 readonly property real edgeInset: dockOptions.freeLayout ? root.edgeSpacing : root.iconEdge
@@ -785,6 +793,7 @@ Item {
                             // physical screen edge. Bounce never moves its hit target.
                             Item {
                                 id: inputLane
+                                visible: !slot.separator
                                 objectName: "taskInput" + slot.index
                                 width: slot.size
                                 height: root.iconEdge + slot.size + icon.lift + bounce.amplitude
@@ -820,6 +829,7 @@ Item {
                             }
                             Item {
                                 id: icon
+                                visible: !slot.separator
                                 objectName: "icon" + slot.index
                                 width: slot.size; height: width
                                 // After a clockwise rotation, local bottom is the screen's left.
@@ -943,25 +953,6 @@ Item {
                         }
                     }
                 }
-            }
-        }
-        // Fixed separators appear independently when the pinned row reaches a side.
-        Repeater {
-            model: root.split ? 2 : 0
-            Rectangle {
-                required property int index
-                objectName: "zoneSeparator" + index
-                visible: axisFrame.centerWidth > 0 && (index === 0
-                    ? root.leadingCount > 0 && (root.alignmentFactor === 0 || axisFrame.centerOffset <= 0)
-                    : root.trailingCount > 0 && (root.alignmentFactor === 1 || axisFrame.centerOffset + axisFrame.centerSpan >= viewport.width))
-                width: Math.max(1, root.fitScale)
-                height: root.base * 0.65
-                x: (index === 0 ? viewport.x - axisFrame.gap / 2 : viewport.x + viewport.width + axisFrame.gap / 2) - width / 2
-                y: (dockOptions.edge === 1 || dockOptions.edge === 3)
-                    ? root.iconEdge + (root.base - height) / 2
-                    : axisFrame.height - root.iconEdge - (root.base + height) / 2
-                color: Kirigami.Theme.textColor
-                opacity: 0.45
             }
         }
     }
@@ -1108,26 +1099,30 @@ Item {
         // A running task may be pinned only in the launcher section. Use layout
         // coordinates plus the visible gap so animated icons never fight hit testing.
         pinZoneContains: point => {
-            if (root.split) return viewport.contains(viewport.mapFromItem(root, point));
-            const axis = taskRow.mapFromItem(root, point.x, point.y).x;
-            const leading = dockOptions.moduleZones?.left ?? [];
-            let start = 0, end = taskRow.width;
+            const zone = root.zoneOf("#pinned");
+            const axis = axisFrame.mapFromItem(root, point).x;
+            const pinOrder = root.blocks.indexOf("#pinned");
+            const margin = Math.max(taskRow.spacing / 2, root.base / 4);
+            let start = 0, end = axisFrame.width;
+            if (root.split) {
+                if (zone < 0) end = viewport.x + margin;
+                else if (zone > 0) start = viewport.x + viewport.width - margin;
+                else { start = viewport.x; end = start + viewport.width; }
+            }
             for (let row = 0; row < repeater.count; ++row) {
                 const slot = repeater.slotAt(row);
-                if (!slot || slot.pinned) continue;
-                const owner = slot.entry?.moduleId || root.taskRows?.settingsForRow(row)?.id;
-                if (leading.includes(owner)) start = slot.cellEnd;
-                else { end = slot.cellStart; break; }
+                if (!slot || slot.pinned || (root.split && slot.zone !== zone)) continue;
+                const x = slot.mapToItem(axisFrame, 0, 0).x;
+                if (root.blocks.indexOf(slot.block) < pinOrder) start = Math.max(start, x + slot.width - margin);
+                else { end = Math.min(end, x + margin); break; }
             }
-            // Also expose an empty launcher section next to its module boundary.
-            const margin = Math.max(taskRow.spacing / 2, root.base / 4);
-            return axis >= start - margin && axis <= end + root.insertionSpace + margin;
+            return axis >= start && axis <= end;
         }
         insertionAt: (point, payloadKind) => {
             const folders = payloadKind === "directories";
             if (!folders && (dockOptions.taskSort || !addingLauncher)) return null;
             let last = null, firstTrailing = repeater.count;
-            const leading = dockOptions.moduleZones?.left ?? [];
+            const pinOrder = root.blocks.indexOf("#pinned");
             for (let row = 0; row < repeater.count; ++row) {
                 const slot = repeater.slotAt(row);
                 if (!slot) continue;
@@ -1135,8 +1130,7 @@ Item {
                     if (!slot.entry?.directoryInsertion) continue;
                 } else if (!slot.pinned || slot.entry) {
                     if (!last && firstTrailing === repeater.count) {
-                        const owner = slot.entry?.moduleId || root.taskRows?.settingsForRow(row)?.id;
-                        if (!leading.includes(owner)) firstTrailing = row;
+                        if (root.blocks.indexOf(slot.block) > pinOrder) firstTrailing = row;
                     }
                     continue;
                 }

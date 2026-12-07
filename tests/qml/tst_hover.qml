@@ -83,8 +83,7 @@ TestCase {
                     compare(panel.barStart, 27);
                     compare(panel.barLength, span - 54);
                     compare(edge < 2 ? panel.width : panel.height, span);
-                    tryVerify(() => Math.abs(row.x - (panel.endPadding
-                        + (panel.length - row.width - 2 * panel.endPadding) * align / 2)) < 1);
+                    tryVerify(() => Math.abs(row.x - (panel.length - row.width - 2 * panel.endPadding) / 2) < 1);
                 }
             }
             testEnvironment.behaviorOptions({edge: 0, dockAlignment: 0, alignmentMargin: 0});

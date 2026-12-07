@@ -230,6 +230,7 @@ Controls.ApplicationWindow {
                             }
                             Controls.ComboBox {
                                 id: alignment; objectName: "dockAlignmentControl"
+                                enabled: !appearanceSettings.extended
                                 Kirigami.FormData.label: i18n("Dock alignment:")
                                 textRole: edge.currentIndex < 2 ? "horizontal" : "vertical"
                                 model: [{horizontal: i18n("Left"), vertical: i18n("Top")},

@@ -89,18 +89,16 @@ The host merges top-level keys into the module’s current configuration for tha
 dock. A supplied list or nested object replaces the previous value of that key.
 The host opens the window on demand from the context menu of a task contributed by the module.
 
-To try the counter, restart after installing the example and drag it from
-**Disabled** to either side in **Modules**. The gear opens a package’s settings
-even if it is disabled or has no visible entries.
+To try the counter, restart after installing the example and enable it in **Modules**.
+The gear opens a package’s settings even if it is disabled or has no visible entries.
 
-Each profile persists three ordered ID lists in `moduleZones` (left, disabled,
-right). Both active columns are ordered from the outer edge toward the pins.
-The host reverses the sequence of trailing blocks for display and keeps the
-order of entries within each block. It derives `enabledModules` in physical
-display order. Older profiles keep their previous display order on the trailing
-side. New packages appear in Disabled. A missing package retains its placement
-until reinstalled. Separators appear only at a boundary between visible pins
-and a populated side. Placement and module preferences are separate per profile.
+Each profile persists the physical block order in the left, center and right
+lists of `moduleZones`. The disabled list records which modules are switched
+off without losing their position. New packages appear disabled in the last
+zone. The host derives `enabledModules` in physical order, excluding the
+built-in pinned block and user-added separators. Package settings and
+placement survive temporary package removal. Older profiles retain the visible
+order of their active modules when the original right-hand list is migrated.
 
 ## Folder shortcuts and provider actions
 

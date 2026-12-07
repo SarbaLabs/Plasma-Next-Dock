@@ -47,7 +47,7 @@ bool DockSettings::setStartAtLogin(bool enabled)
 QVariantMap DockSettings::defaults()
 {
     const QStringList trailing{"org.sarbalabs.unpinned"};
-    const QVariantMap zones{{"left", QStringList{}}, {"disabled", QStringList{}}, {"right", trailing}};
+    const QVariantMap zones{{"left", QStringList{}}, {"center", QStringList{"#pinned"}}, {"disabled", QStringList{}}, {"right", trailing}};
     return {{"unpinnedTasksMigrated", true}, {"enabledModules", trailing}, {"moduleSettings", QVariantMap{}},
         {"moduleZones", zones}, {"edge", 0}, {"screen", ""}, {"iconSize", 40}, {"zoom", 1.5},
         {"dockShadowRole", "custom"}, {"dockShadowColor", "#000000"}, {"dockShadowX", 0}, {"dockShadowY", 2}, {"dockShadowStrength", 0}, {"dockShadowSize", 12},
@@ -70,7 +70,7 @@ QVariantMap DockSettings::defaults()
         {"borderRole", "automatic"}, {"borderOpacity", 1.0}, {"backgroundType", 0}, {"backgroundOpacity", 1.0}, {"glassOpacity", 0.35}, {"systemBlur", false}, {"gradientMidpoint", 50},
         {"borderWidth", 1}, {"borderUseTheme", true}, {"borderColor", "#808080"},
         {"iconSpacing", 10}, {"horizontalPadding", 12}, {"verticalPadding", 10},
-        {"splitExtendedDock", false}, {"extendDock", false}, {"freeLayout", false}, {"capsuleThickness", 60}, {"iconOffset", 0},
+        {"extendDock", false}, {"freeLayout", false}, {"capsuleThickness", 60}, {"iconOffset", 0},
         {"indicatorUnfocusedColorEnabled", false},
         {"indicatorUnfocusedColor", "#3daee9"},
         {"indicatorMode", 0}, {"iconHoverHighlight", true},
@@ -152,7 +152,6 @@ QVariantMap DockSettings::normalized(const QVariantMap &input)
     for (const auto key : {"borderOpacity", "gradientTopOpacity", "gradientBottomOpacity"}) number(key, 0, 1, false);
     number("backgroundOpacity", 0, 1, false);
     number("borderWidth", 0, 12, true);
-    result["splitExtendedDock"] = result["splitExtendedDock"].toBool();
     result["extendDock"] = result["extendDock"].toBool();
     result["freeLayout"] = result["freeLayout"].toBool();
     number("capsuleThickness", 1, 256, true); number("iconOffset", -256, 256, true);
@@ -215,26 +214,34 @@ QVariantMap DockSettings::normalized(const QVariantMap &input)
 
     for (const auto *key : {"enabledModules", "groupingAppIdBlacklist", "groupingLauncherUrlBlacklist"})
         result[key] = result[key].toStringList();
-    // Editor columns run from the outside toward the pins on both sides.
-    // Legacy enabledModules is in physical display order on the trailing side.
     auto zones = input.value("moduleZones").toMap();
-    if (zones.isEmpty()) {
-        auto trailing = result["enabledModules"].toStringList();
-        std::reverse(trailing.begin(), trailing.end());
-        zones.insert("right", trailing);
+    auto disabled = zones.value("disabled").toStringList();
+    disabled.removeDuplicates();
+    if (!zones.contains("center")) {
+        // The original right-hand list was stored from the outer edge inward.
+        auto right = zones.value("right").toStringList();
+        std::reverse(right.begin(), right.end());
+        if (zones.isEmpty()) right = result["enabledModules"].toStringList();
+        zones["right"] = right + disabled;
+        zones["center"] = QStringList{"#pinned"};
     }
     QSet<QString> placed;
-    for (const auto key : {"left", "right", "disabled"}) {
+    QStringList enabled;
+    for (const auto key : {"left", "center", "right"}) {
         QStringList unique;
         for (const auto &id : zones.value(key).toStringList()) {
-            if (!id.isEmpty() && !placed.contains(id)) { unique.append(id); placed.insert(id); }
+            if (id.isEmpty() || placed.contains(id)) continue;
+            unique.append(id);
+            placed.insert(id);
+            if (id.startsWith('#')) disabled.removeAll(id);
+            else if (!disabled.contains(id)) enabled.append(id);
         }
         zones[key] = unique;
     }
-    auto trailing = zones["right"].toStringList();
-    std::reverse(trailing.begin(), trailing.end());
-    result["enabledModules"] = zones["left"].toStringList() + trailing;
+    if (!placed.contains("#pinned")) zones["center"] = QStringList{"#pinned"} + zones["center"].toStringList();
+    zones["disabled"] = disabled;
     result["moduleZones"] = zones;
+    result["enabledModules"] = enabled;
     QStringList launchers;
     for (const auto &entry : result["launchers"].toStringList()) {
         const QUrl url(entry);

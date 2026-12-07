@@ -1554,3 +1554,14 @@ was attached read-only via UDisks. The running dock showed a disc icon.
 Mount and Unmount changed the mount point and indicator while retaining the
 entry. After mounting again, Eject removed the loop mapping and the dock entry;
 the backing file retained its original SHA-256 digest.
+
+### Three-zone module editor
+
+With a separate profile on the CachyOS Wayland desktop, the original trailing
+module list migrated in display order. Dragging the pinned block to the bottom
+zone of a vertical extended dock moved both launchers there. Adding a separator,
+moving the pins back and placing the separator before Trash updated the dock
+immediately. Switching the same profile to compact mode brought all three
+zones together with only the chosen separator visible. The Qt Quick editor test covers ordering, module visibility and
+multiple independent separators. The native model test checks the visual
+order and task indices when moving the pins between zones.

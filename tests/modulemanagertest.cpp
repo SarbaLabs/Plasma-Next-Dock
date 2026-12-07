@@ -111,25 +111,24 @@ private Q_SLOTS:
         native.appendRow(pin);
         TaskRows rows(&manager);
         rows.setTaskModel(&native);
-        const auto boundary = rows.roleNames().key("separatorAfter");
+        const auto boundary = rows.roleNames().key("isSeparator");
         const auto labels = [&] {
             QStringList result;
             for (int i=0; i<rows.rowCount(); ++i) {
-                result << rows.index(i, 0).data().toString();
-                if (rows.index(i, 0).data(boundary).toBool()) result << "|";
+                result << (rows.index(i, 0).data(boundary).toBool() ? QStringLiteral("|") : rows.index(i, 0).data().toString());
             }
             return result.join(" ");
         };
-        rows.setLeadingModules({id});
+        rows.setLayout({{"left", QStringList{id}}, {"center", QStringList{"#pinned", "#separator-1"}}, {"right", QStringList{other}}});
         manager.configure({id, other}, {});
-        QCOMPARE(labels(), "Counter (0) | Pin | One Two");
+        QCOMPARE(labels(), "Counter (0) Pin | One Two");
         QCOMPARE(rows.visualRow(0), 1);
         QCOMPARE(rows.nativeRow(0), -1);
         QVERIFY(manager.activate(id, "counter"));
-        QCOMPARE(labels(), "Counter (1) | Pin | One Two");
-        rows.setLeadingModules({});
+        QCOMPARE(labels(), "Counter (1) Pin | One Two");
+        rows.setLayout({{"left", QStringList{}}, {"center", QStringList{other}}, {"right", QStringList{"#pinned", id}}});
         manager.configure({other, id}, {});
-        QCOMPARE(labels(), "Pin | One Two Counter (1)");
+        QCOMPARE(labels(), "One Two Pin Counter (1)");
         native.removeRow(0);
         QCOMPARE(labels(), "One Two Counter (1)");
         manager.configure({}, {});
@@ -211,8 +210,18 @@ private Q_SLOTS:
         QVERIFY(first.apply({{"moduleZones", layout}}));
         QVERIFY(second.apply({{"moduleZones", QVariantMap{{"disabled", QStringList{module}}}}}));
         DockSettings restored(path, true, nullptr, {}, "first");
-        QCOMPARE(restored.values()["moduleZones"].toMap(), layout);
+        const auto migrated = restored.values()["moduleZones"].toMap();
+        QCOMPARE(migrated["center"].toStringList(), QStringList{"#pinned"});
+        QCOMPARE(migrated["right"].toStringList(), QStringList({"inner", module, "off"}));
+        QCOMPARE(migrated["disabled"].toStringList(), QStringList{"off"});
         QCOMPARE(restored.values()["enabledModules"].toStringList(), QStringList({id, "inner", module}));
+        const QVariantMap custom{{"left", QStringList{"#pinned", "#separator-1"}},
+                                 {"center", QStringList{module, "#separator-2", "off"}},
+                                 {"right", QStringList{id, "inner"}}, {"disabled", QStringList{module}}};
+        QVERIFY(restored.apply({{"moduleZones", custom}}));
+        const auto reopened = DockSettings(path, true, nullptr, {}, "first").values();
+        QCOMPARE(reopened["moduleZones"].toMap(), custom);
+        QCOMPARE(reopened["enabledModules"].toStringList(), QStringList({"off", id, "inner"}));
         QVERIFY(DockSettings(path, true, nullptr, {}, "second").values()["enabledModules"].toStringList().isEmpty());
     }
 
