@@ -121,11 +121,11 @@ private Q_SLOTS:
         };
         rows.setLayout({{"left", QStringList{id}}, {"center", QStringList{"#pinned", "#separator-1"}}, {"right", QStringList{other}}});
         manager.configure({id, other}, {});
-        QCOMPARE(labels(), "Counter (0) Pin One Two");
+        QTRY_COMPARE(labels(), "Counter (0) Pin | One Two");
         QCOMPARE(rows.visualRow(0), 1);
         QCOMPARE(rows.nativeRow(0), -1);
         QVERIFY(manager.activate(id, "counter"));
-        QCOMPARE(labels(), "Counter (1) Pin One Two");
+        QCOMPARE(labels(), "Counter (1) Pin | One Two");
         rows.setLayout({{"left", QStringList{}}, {"center", QStringList{other}}, {"right", QStringList{"#pinned", id}}});
         manager.configure({other, id}, {});
         QCOMPARE(labels(), "One Two Pin Counter (1)");

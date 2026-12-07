@@ -138,24 +138,21 @@ void TaskRows::applyEntries()
         owners.insert(key, entry.value("moduleId").toString());
         if (entry.value("taskRef").toString().isEmpty()) generic.append(entry);
     }
-    // Bound each zone by its first and last populated block. Only actual task
-    // references count; a configured but empty provider leaves no space.
+    // A separator needs real content on both sides in dock order. The view
+    // resolves the remaining question of physical contact between zones.
     QSet<QString> populated;
     for (const auto &entry : std::as_const(generic)) populated.insert(entry.value("moduleId").toString());
     for (const auto &ref : std::as_const(m_ids)) populated.insert(owners.value(ref));
     if (m_hasPins) populated.insert(QStringLiteral("#pinned"));
-    QHash<int, int> first, last;
+    int first = m_blocks.size(), last = -1;
     for (int i = 0; i < m_blocks.size(); ++i) {
-        const auto &id = m_blocks.at(i);
-        if (!populated.contains(id)) continue;
-        const int zone = m_zones.value(id);
-        if (!first.contains(zone)) first.insert(zone, i);
-        last.insert(zone, i);
+        if (!populated.contains(m_blocks.at(i))) continue;
+        first = std::min(first, i);
+        last = i;
     }
     for (const auto &id : std::as_const(m_separators)) {
         const int pos = m_blocks.indexOf(id);
-        const int zone = m_zones.value(id);
-        if (pos <= first.value(zone, pos) || pos >= last.value(zone, pos)) continue;
+        if (pos <= first || pos >= last) continue;
         QVariantMap entry{{"moduleId", id}, {"id", id}, {"separator", true}};
         generic.append(entry);
         owners.insert(entryKey(entry), id);

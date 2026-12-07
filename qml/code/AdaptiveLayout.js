@@ -42,9 +42,53 @@ function scrollPosition(position, delta, content, viewport) {
     return Math.max(0, Math.min(Math.max(0, content - viewport), position + delta));
 }
 
+// Measure zone contact without the boundary dividers: their own width must
+// never trigger their appearance or keep them visible after a window closes.
+function arrange(items, length, padding, spacing, zoneGap, extended, alignment) {
+    const pack = entries => packBlocks(entries, length, padding, spacing, zoneGap, extended, alignment);
+    if (!extended || !items.some(item => item.separator)) return pack(items);
+
+    const boundaries = new Map();
+    const pending = [];
+    let previous;
+    for (const item of items) {
+        if (item.row < 0) continue; // An insertion preview is not a populated module.
+        if (item.separator) {
+            pending.push(item);
+            continue;
+        }
+        if (previous && previous.zone !== item.zone) {
+            for (const divider of pending) boundaries.set(divider, [previous.zone, item.zone]);
+        }
+        pending.length = 0;
+        previous = item;
+    }
+    if (!boundaries.size) return pack(items);
+    const waiting = new Map(boundaries);
+    let layout = pack(items.filter(item => !waiting.has(item)));
+    // Opening one seam can bring the center into contact with the other.
+    // There are only two seams and each is admitted once per measurement.
+    while (waiting.size) {
+        const previousSize = waiting.size;
+        for (const [divider, [before, after]] of waiting) {
+            const left = layout.zones[before + 1], right = layout.zones[after + 1];
+            if (left.width > 0 && right.width > 0 && right.start - left.start - left.width <= zoneGap + 0.001)
+                waiting.delete(divider);
+        }
+        if (waiting.size === previousSize) break;
+        const visible = items.filter(item => !waiting.has(item)).map(item => {
+            // A separator alone in an empty middle zone belongs at the seam.
+            const pair = boundaries.get(item);
+            return pair && !pair.includes(item.zone) ? Object.assign({}, item, {zone: pair[0]}) : item;
+        });
+        layout = pack(visible);
+    }
+    return layout;
+}
+
 // Pack the visible blocks in model order. Fixed modules take their natural
 // width. A small application block yields its unused share to the larger one.
-function arrange(items, length, padding, spacing, zoneGap, extended, alignment) {
+function packBlocks(items, length, padding, spacing, zoneGap, extended, alignment) {
     const groups = [];
     const positions = [];
     const apps = {};

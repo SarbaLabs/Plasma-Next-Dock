@@ -543,7 +543,7 @@ Item {
                     items.push({row: -1, block, zone: root.zoneOf(block), width: root.insertionSpace - taskRow.spacing});
                 }
                 const slot = row < repeater.count ? repeater.slotAt(row) : null;
-                if (slot) items.push({row, block: slot.block, zone: slot.zone, width: slot.width});
+                if (slot) items.push({row, block: slot.block, zone: slot.zone, width: slot.width, separator: slot.separator});
             }
             return Adaptive.arrange(items, width, root.endPadding, taskRow.spacing,
                 taskRow.spacing + 6 * root.fitScale, root.split, root.alignmentFactor);
@@ -596,6 +596,7 @@ Item {
                             readonly property var model: cell.model
                             readonly property int zone: model.dockZone ?? 0
                             readonly property var placement: axisFrame.layout.positions[index]
+                            visible: !separator || !!placement
                             // Animate the gap within its block when a drag crosses another icon.
                             readonly property real insertionShift: root.insertionRow >= 0 && index >= root.insertionRow
                                 && block === (externalDrop.preview?.moduleId || "#pinned") ? root.insertionSpace : 0
@@ -1099,7 +1100,7 @@ Item {
             }
             for (let row = 0; row < repeater.count; ++row) {
                 const slot = repeater.slotAt(row);
-                if (!slot || slot.pinned || (root.split && slot.zone !== zone)) continue;
+                if (!slot || !slot.visible || slot.pinned || (root.split && slot.zone !== zone)) continue;
                 const pane = slot.scrollPane;
                 const x = pane?.overflow ? pane.x : slot.mapToItem(axisFrame, 0, 0).x;
                 const width = pane?.overflow ? pane.width : slot.width;
@@ -1115,7 +1116,7 @@ Item {
             const pinOrder = root.blocks.indexOf("#pinned");
             for (let row = 0; row < repeater.count; ++row) {
                 const slot = repeater.slotAt(row);
-                if (!slot) continue;
+                if (!slot || !slot.visible) continue;
                 if (folders) {
                     if (!slot.entry?.directoryInsertion) continue;
                 } else if (!slot.pinned || slot.entry) {

@@ -241,6 +241,58 @@ TestCase {
             testEnvironment.setEdge(0);
         }
     }
+    function test_firstContactBeforeOverflow() {
+        // The long left block reaches the centered pins before the right block.
+        const items = [
+            {row: 0, block: "folders", zone: -1, width: 180},
+            {row: 1, block: "#separator-left", zone: -1, width: 6, separator: true},
+            {row: 2, block: "#pinned", zone: 0, width: 200},
+            {row: 3, block: "#separator-right", zone: 0, width: 6, separator: true},
+            {row: 4, block: "trash", zone: 1, width: 40}
+        ];
+        const layout = length => Adaptive.arrange(items, length, 0, 10, 16, true, 0.5);
+        const touching = layout(592);
+        verify(touching.positions[1]);
+        verify(!touching.positions[3]);
+        compare(touching.apps["#pinned"].width, 200);
+        const separated = layout(593);
+        verify(!separated.positions[1]);
+        verify(!separated.positions[3]);
+        compare(separated.zones[0].width, 180);
+    }
+    function test_separatorBetweenZones() {
+        const root = dock.item;
+        const tasks = findChild(root, "taskSourceLoader").item.tasks;
+        const count = tasks.count;
+        const saved = {extendDock: dockOptions.extendDock, edge: dockOptions.edge, zoom: dockOptions.zoom};
+        try {
+            tasks.insert(0, {dockBlock: "org.sarbalabs.appmenu", dockZone: -1});
+            tasks.insert(1, {dockBlock: "#separator-1", dockZone: -1, isSeparator: true});
+            tasks.append({dockBlock: "#separator-2", dockZone: 1, isSeparator: true});
+            tasks.append({dockBlock: "org.sarbalabs.trash", dockZone: 1});
+            const left = findChild(root, "moduleSeparator1");
+            const right = findChild(root, "moduleSeparator" + (count + 2));
+            for (let edge = 0; edge < 4; ++edge) {
+                testEnvironment.behaviorOptions({edge, zoom: 1, extendDock: false});
+                tryVerify(() => left.visible && right.visible);
+                testEnvironment.behaviorOptions({extendDock: true});
+                tryVerify(() => !left.visible && !right.visible);
+                for (let i = 0; i < 40; ++i) tasks.insert(2, {dockBlock: "#pinned", dockZone: 0});
+                tryVerify(() => left.visible && right.visible);
+                const pins = findChild(root, "pinnedViewport");
+                verify(pins.overflow);
+                const marker = left.mapToItem(root, 0, 0);
+                pins.contentX = pins.contentWidth - pins.width;
+                compare(left.mapToItem(root, 0, 0), marker);
+                tasks.remove(2, 40);
+                tryVerify(() => !left.visible && !right.visible);
+            }
+        } finally {
+            tasks.remove(tasks.count - 2, 2);
+            tasks.remove(0, tasks.count - count);
+            testEnvironment.behaviorOptions(saved);
+        }
+    }
     function test_splitExtendedDock() {
         const root = dock.item;
         const tasks = findChild(root, "taskSourceLoader").item.tasks;

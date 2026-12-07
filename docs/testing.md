@@ -1579,3 +1579,8 @@ The application overflow regression fills the unpinned block, then both blocks,
 then only the pinned block. In compact and extended layouts, the wheel moves
 only the block under the pointer. It checks the fixed Trash position on all
 four edges and offset recovery after removing the extra rows.
+
+The zone-boundary regression places dividers on both sides of the center
+application block. On each screen edge it checks compact mode, an extended
+dock with space between zones, overflow and recovery after closing windows.
+Both dividers stay anchored while scrolling.
