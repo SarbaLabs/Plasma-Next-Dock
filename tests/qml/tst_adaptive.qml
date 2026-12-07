@@ -289,6 +289,17 @@ TestCase {
                     tasks.insert(1, {decoration: "folder", display: "Pinned", dockZone: 0});
                 tryVerify(() => viewport.contentWidth > viewport.width);
                 const left = axis(first), right = axis(last), pin = axis(center);
+                const slot = findChild(root, "task1");
+                const lane = slot.inputItem;
+                const hit = fraction => root.slotContains(slot, lane.mapToItem(root, fraction * lane.width, lane.height / 2));
+                viewport.contentX = 0;
+                verify(hit(0.5));
+                viewport.contentX = lane.width / 2;
+                verify(!hit(0.25));
+                verify(hit(0.75));
+                viewport.contentX = lane.width + 1;
+                verify(!hit(0.95));
+                verify(root.slotContains(first, first.inputItem.mapToItem(root, first.inputItem.width / 2, first.inputItem.height / 2)));
                 viewport.contentX = 50;
                 compare(axis(first), left);
                 compare(axis(last), right);

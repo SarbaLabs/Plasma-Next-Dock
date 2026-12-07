@@ -1570,3 +1570,7 @@ The separator regression repeats the same layout in all three zones. It checks
 both outer edges, opening and closing the last unpinned task, and keeping a
 separator when a populated module follows the empty one. Removing the last
 pin also removes the separator row, so it occupies no layout space.
+
+On all four screen edges, the extended-layout test checks the hit area used
+by Trash at three scroll positions. The center slot is fully visible, partly
+clipped, then completely hidden. The fixed side slot remains reachable.

@@ -221,12 +221,18 @@ Item {
         vertical: root.vertical
         onDisplayedChanged: root.refreshHover()
     }
+    function insideSlotZone(slot, position) {
+        return !split || slot.zone !== 0 || viewport.contains(viewport.mapFromItem(root, position));
+    }
+    function slotContains(slot, position) {
+        return insideSlotZone(slot, position) && slot.inputItem.contains(slot.inputItem.mapFromItem(root, position));
+    }
     function taskAt(position, nearest) {
         let result = -1;
         let distance = Infinity;
         for (let i = 0; i < repeater.count; ++i) {
             const slot = repeater.slotAt(i);
-            if (!slot || slot.separator || (split && !slot.zone && !viewport.contains(viewport.mapFromItem(root, position)))) continue;
+            if (!slot || slot.separator || !insideSlotZone(slot, position)) continue;
             const p = slot.inputItem.mapFromItem(root, position.x, position.y);
             if (!nearest && p.x >= 0 && p.y >= 0 && p.x < slot.inputItem.width && p.y < slot.inputItem.height) return i;
             const center = slot.iconItem.mapToItem(root, slot.iconItem.width / 2, slot.iconItem.height / 2);
@@ -241,7 +247,7 @@ Item {
         for (let row = 0; row < repeater.count; ++row) {
             const slot = repeater.slotAt(row);
             if (slot?.entry?.moduleId !== "org.sarbalabs.trash") continue;
-            if (slot.inputItem.contains(slot.inputItem.mapFromItem(root, position))) return row;
+            if (slotContains(slot, position)) return row;
         }
         return -1;
     }
