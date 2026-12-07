@@ -620,9 +620,11 @@ Item {
                             objectName: "task" + index
                             onZoneChanged: Qt.callLater(root.syncTaskCount)
                             readonly property int nativeIndex: root.taskRows ? model.nativeTaskRow : index
-                            readonly property var entry: root.taskRows ? model.moduleEntry : null
+                            readonly property var entry: model.moduleEntry ?? null
                             readonly property bool separator: !!model.isSeparator
                             readonly property string block: model.dockBlock || (dockOptions.demo && !zone || pinned ? "#pinned" : "")
+                            readonly property var moduleOptions: block && !block.startsWith("#") ? dockOptions.moduleSettings?.[block] : null
+                            readonly property bool showIndicators: moduleOptions?.dockIndicatorsEnabled !== false
                             // Keep logical slots fixed while their artwork makes room for the drop.
                             z: root.dragIndex === index ? 1 : 0
                             transform: Translate {
@@ -651,7 +653,7 @@ Item {
                             readonly property bool taskHovered: !root.dragging && ((root.hovering && root.pointerTask === slot)
                                 || (externalDrop.containsDrag && externalDrop.kind === "documents" && dropTarget.valid && dropTarget.index.row === nativeIndex))
                             onTaskHoveredChanged: if (taskHovered) root.applicationColor = colorLoader.item ? colorLoader.item.dominant : Kirigami.Theme.highlightColor
-                            readonly property real factor: !separator && root.hovering && !root.dragging
+                            readonly property real factor: !separator && moduleOptions?.dockHoverEnabled !== false && root.hovering && !root.dragging
                                 && (!root.split || slot.zone === root.pointerTask?.zone) ? Adaptive.hoverWeight(root.pointerIndex - index, root.blastRadius) : 0
                             function restoreZoom() {
                                 // A replacement can arrive at a different row. Reconcile
@@ -751,6 +753,7 @@ Item {
                                     width: root.vertical ? parent.height : parent.width
                                     height: root.vertical ? parent.width : parent.height
                                     rotation: root.vertical ? -90 : 0
+                                    enabledForModule: slot.showIndicators
                                     configuration: dockOptions
                                     task: slot.model
                                     taskIndex: slot.nativeIndex
@@ -917,7 +920,7 @@ Item {
                             }
                             Loader {
                                 id: colorLoader
-                                active: bar.drawGlow || (dockOptions.indicatorMode === 2
+                                active: bar.drawGlow || (slot.showIndicators && dockOptions.indicatorMode === 2
                                     && dockOptions.customIndicatorsEnabled !== false && dockOptions.indicatorColorSource === 1
                                     && (!!slot.model.IsWindow || !!slot.model.IsGroupParent))
                                 sourceComponent: Kirigami.ImageColors {
@@ -928,7 +931,7 @@ Item {
                             Rectangle {
                                 // Each USB partition reports its own state, independently of the task indicator style.
                                 readonly property bool volume: typeof slot.entry?.mounted === "boolean"
-                                visible: volume || ((dockOptions.indicatorMode === undefined || dockOptions.indicatorMode === 0)
+                                visible: volume || (slot.showIndicators && (dockOptions.indicatorMode === undefined || dockOptions.indicatorMode === 0)
                                     && (!!slot.model.IsWindow || !!slot.model.IsGroupParent))
                                 width: (volume ? 9 : 4) * root.fitScale; height: width; radius: width / 2
                                 x: (slot.size - width) / 2
@@ -1170,7 +1173,7 @@ Item {
     ModuleSettingsHost { id: moduleSettingsWindow; profile: dockSettings }
     ContextMenu {
         launcherPopup: modulePopup.item
-        onConfigureModuleRequested: module => moduleSettingsWindow.open(module)
+        onConfigureModuleRequested: (module, appearance) => moduleSettingsWindow.open(module, appearance)
         id: contextMenu
         objectName: "dockMenu"
         onOpenedChanged: root.refreshHover()

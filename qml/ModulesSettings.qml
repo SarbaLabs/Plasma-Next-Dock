@@ -153,6 +153,17 @@ Item {
                                         onClicked: separator ? page.removeSeparator(card.modelData) : page.toggle(card.modelData)
                                     }
                                     Controls.ToolButton {
+                                        id: appearanceButton
+                                        objectName: "appearance-" + card.modelData
+                                        visible: !!page.catalog[card.modelData]
+                                        icon.name: "preferences-desktop-effects"
+                                        display: Controls.AbstractButton.IconOnly
+                                        text: i18n("Module appearance: %1", label.text)
+                                        Controls.ToolTip.text: text
+                                        Controls.ToolTip.visible: hovered
+                                        onClicked: settingsWindow.open(page.catalog[card.modelData], true)
+                                    }
+                                    Controls.ToolButton {
                                         id: configureButton
                                         objectName: "configure-" + card.modelData
                                         visible: stateButton.separator || !!page.catalog[card.modelData]?.settingsUrl
@@ -168,7 +179,8 @@ Item {
                                 }
                                 MouseArea {
                                     anchors.fill: parent
-                                    anchors.rightMargin: (stateButton.visible ? stateButton.width + 4 : 0) + (configureButton.visible ? configureButton.width + 4 : 0)
+                                    anchors.rightMargin: (stateButton.visible ? stateButton.width + 4 : 0)
+                                        + (appearanceButton.visible ? appearanceButton.width + 4 : 0) + (configureButton.visible ? configureButton.width + 4 : 0)
                                     cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                                     preventStealing: true
                                     property point start

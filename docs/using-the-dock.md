@@ -12,6 +12,8 @@ Use the dock selector and **Add dock** to create another profile. Each profile h
 
 Open **Modules** to arrange three zones: **Left / Top**, **Center** and **Right / Bottom**. Drag items within or between zones. Read the list from top to bottom to get the physical order along the dock, including in the last zone. Compact docks keep the three zones together. Extended docks place them at the two ends and in the center.
 
+Use the effects button beside a module, or right-click its dock icon and choose **Module appearance…**. You can turn off magnification and lift together, and hide the dock indicators independently. Removable volumes keep their green (mounted) or red (unmounted) dot.
+
 Use the visibility button to disable a module in place or enable it again. Pinned applications can move as a block and are always enabled. Use **Add separator** in any zone, drag it into position and use its delete button to remove it. A separator appears between visible modules. At a zone boundary it appears when the zones meet, including when a growing application block reaches a side module on an extended dock. When several separators meet, the first one in dock order (left to right or top to bottom) supplies the style and spacing. All keep their places and settings in the editor.
 
 Use the gear next to a separator to choose **Bar**, **Dash**, **Dot** or **Invisible** for that separator. A dash runs along the dock. All visible styles align with the center of the resting icons, including their offset in Free mode. Invisible reserves the same space without drawing a mark. Leave **Separator space** at **Default** for the usual spacing, or set the width (height on a vertical dock) from 1 to 256 logical pixels. Set it back to 0 to restore **Default**.

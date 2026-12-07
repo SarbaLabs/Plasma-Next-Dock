@@ -8,16 +8,18 @@ Loader {
     onProfileChanged: active = false
     active: false
 
-    function open(info) {
-        if (!info.settingsUrl) return;
-        if (item && moduleId === info.id) {
+    function open(info, appearance = false) {
+        const url = appearance ? Qt.resolvedUrl("ModuleAppearanceSettings.qml") : info.settingsUrl;
+        if (!url) return;
+        if (item && moduleId === info.id && source.toString() === url.toString()) {
             item.raise();
             item.requestActivate();
             return;
         }
         active = false;
         moduleId = info.id;
-        source = info.settingsUrl;
+        setSource(url, appearance ? {title: i18n("Module appearance: %1", info.name),
+            removableMedia: info.id === "org.sarbalabs.usb"} : {});
         active = true;
     }
     onLoaded: {
