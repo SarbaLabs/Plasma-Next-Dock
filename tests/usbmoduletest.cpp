@@ -23,7 +23,7 @@ private Q_SLOTS:
         ModuleManager manager({{module, {{}, QUrl::fromLocalFile(QStringLiteral(USB_PACKAGE) + "/Main.qml")}}});
         manager.configure({module}, {});
         QVERIFY(manager.loaded(module));
-        QTRY_COMPARE(manager.entries().size(), 2);
+        QTRY_COMPARE(manager.entries().size(), 7);
         QVERIFY(manager.trigger(module, first, "mount"));
         const auto canUnmount = [&] {
             for (const auto &value : manager.entries()) {
@@ -45,6 +45,38 @@ private Q_SLOTS:
             message << id;
             return bus.call(message).type() == QDBusMessage::ReplyMessage;
         };
+        const QString discId = QStringLiteral("/org/kde/solid/fakehw/disc");
+        const auto discHasAction = [&](const QString &id) {
+            for (const auto &value : manager.entries()) {
+                const auto entry = value.toMap();
+                if (entry["id"] != discId) continue;
+                for (const auto &value : entry["actions"].toList()) {
+                    const auto action = value.toMap();
+                    if (action["id"] == id && action.value("enabled", true).toBool()) return true;
+                }
+            }
+            return false;
+        };
+        QVERIFY(manager.trigger(module, discId, "mount"));
+        QTRY_VERIFY(discHasAction("unmount"));
+        QVERIFY(discHasAction("remove"));
+        QVERIFY(manager.trigger(module, discId, "unmount"));
+        QTRY_VERIFY(discHasAction("mount"));
+        QVERIFY(discHasAction("remove"));
+        for (const auto &name : {"bridge1", "bridge2", "card1", "disc", "blank"}) {
+            const QString id = QStringLiteral("/org/kde/solid/fakehw/") + QString::fromLatin1(name);
+            QVariantMap entry;
+            for (const auto &item : manager.entries())
+                if (item.toMap()["id"] == id) entry = item.toMap();
+            QVERIFY2(!entry.isEmpty(), name);
+            if (id.endsWith("/disc") || id.endsWith("/blank"))
+                QVERIFY(entry["icon"].toString().startsWith("media-optical"));
+            if (id.endsWith("/blank"))
+                for (const auto &action : entry["actions"].toList())
+                    QVERIFY(action.toMap()["id"] != "mount");
+            QVERIFY(change("unplug", id));
+        }
+        QTRY_COMPARE(manager.entries().size(), 2);
         QVERIFY(change("unplug", first));
         QTRY_COMPARE(manager.entries().size(), 1);
         QVERIFY(!manager.activate(module, first));

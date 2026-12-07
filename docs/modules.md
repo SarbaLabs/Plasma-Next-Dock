@@ -150,10 +150,10 @@ supplies exclusively local file URLs. This also lets the module receive a local
 desktop file as data. Document opening, folder copying and launcher pinning on
 other targets retain their existing actions.
 
-## USB storage
+## Removable media
 
-The [USB package](../modules/org.sarbalabs.usb) observes the KDE Places model.
-It resolves each volume's Solid drive ancestor to filter by USB bus. Each
+The [USB package](../modules/org.sarbalabs.usb) observes the KDE Places model and Solid optical-disc notifications.
+It resolves each volume's Solid drive ancestor to identify USB drives, removable media and optical drives. Each
 module instance presents the shared observer's volumes in its own dock.
 Operations resolve a current volume identifier at dispatch. A pending open
 after mount belongs to a persistent model index and runs only on success.
@@ -161,7 +161,7 @@ The last disabled instance releases the observer.
 
 KDE handles filesystem operations and reports busy-device errors. On Linux
 the package also reads the UDisks2 drive's power-off and eject capabilities
-asynchronously. Physical removal requires all its volumes to be unmounted.
+asynchronously. Powering off a drive requires all its volumes to be unmounted. For an optical disc in Places, the context menu also offers KDE’s native eject action while mounted. KDE handles the unmount before requesting ejection.
 Dropping a mounted volume on Trash unmounts just that volume. A separate drag
 from an unmounted volume requests safe removal of its drive if supported and
 available. A red cross on the eject symbol marks an unavailable action.

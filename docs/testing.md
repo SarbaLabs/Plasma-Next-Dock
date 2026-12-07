@@ -1535,3 +1535,16 @@ The native menu regression test opens a module menu while the task model is
 populated, removes an unrelated task and checks that the module action remains
 available. The companion task-menu test checks the opposite lifetime rule:
 removing the targeted application closes its menu.
+
+### Removable media discovery
+
+The Solid fixture includes a USB bridge presenting a fixed ATA disk with two
+partitions, native USB storage, a removable non-USB volume, a fixed internal disk,
+and optical media with and without a filesystem. The module test checks the
+visible entries, optical icons, absence of a mount action for blank media and
+removal of entries on unplug. It runs without touching physical devices.
+
+On the CachyOS Wayland desktop, a dock using the isolated fixture showed disc
+icons for the data disc and blank disc. Mounting the data disc changed its
+indicator to green and made both **Unmount** and **Eject** available at once.
+This checks the actual menu with simulated media, not a physical tray.

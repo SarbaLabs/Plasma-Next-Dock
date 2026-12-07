@@ -15,7 +15,7 @@ The functional, compatibility and modular development phases are complete. The [
 
 CachyOS and Debian were the first reference desktops. The maintainer also tested mixed-scale displays and hotplug on CachyOS, and verified the dock on Intel integrated graphics and Virtio on Debian. The [compatibility matrix](compatibility.md) records the distribution versions, installation methods, desktop observations and automated test coverage. The [test log](testing.md) preserves results from earlier revisions.
 
-The modular dock supports applications menu, unpinned applications, folders, Trash and USB storage modules. Each dock controls its own module placement. The native KDE launcher study is closed. The implemented Applications menu uses KDE’s application hierarchy and Plasma Search providers in a dock-owned popup. The [module guide](modules.md) describes the public contract and the [delivery record](development-history.md#modular-v10-delivery-record) preserves the original design and acceptance criteria.
+The modular dock supports applications menu, unpinned applications, folders, Trash and removable media modules. Each dock controls its own module placement. The native KDE launcher study is closed. The implemented Applications menu uses KDE’s application hierarchy and Plasma Search providers in a dock-owned popup. The [module guide](modules.md) describes the public contract and the [delivery record](development-history.md#modular-v10-delivery-record) preserves the original design and acceptance criteria.
 
 ### Source archive and public access
 
@@ -24,6 +24,8 @@ On 26 November 2026, CachyOS and Debian 13.7 built the same GitHub source archiv
 The repository became public on the same day. Anonymous access was verified. GitHub now requires a pull request to merge into `main`, with zero required approvals, and blocks force pushes and deletion of the branch.
 
 ## Maintenance after 1.00.00
+
+- Expand the USB storage module to removable media, including USB disk bridges and optical discs. Existing module placements retain their identifier.
 
 - Fix module context menus closing after a tooltip was shown. See the [regression checks](testing.md#module-context-menus-after-a-tooltip).
 

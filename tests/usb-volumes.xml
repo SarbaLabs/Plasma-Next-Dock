@@ -48,4 +48,69 @@
         <property key="isMounted">false</property>
         <property key="mountPoint">/tmp/internal</property>
     </device>
+    <device udi="/org/kde/solid/fakehw/bridge">
+        <property key="interfaces">StorageDrive,Block</property>
+        <property key="bus">sata</property>
+        <property key="ConnectionBus">usb</property>
+        <property key="driveType">disk</property>
+    </device>
+    <device udi="/org/kde/solid/fakehw/reader">
+        <property key="interfaces">StorageDrive,OpticalDrive,Block</property>
+        <property key="bus">sata</property>
+        <property key="driveType">cdrom</property>
+        <property key="isRemovable">true</property>
+    </device>
+    <device udi="/org/kde/solid/fakehw/card">
+        <property key="interfaces">StorageDrive,Block</property>
+        <property key="bus">scsi</property>
+        <property key="driveType">disk</property>
+        <property key="isRemovable">true</property>
+    </device>
+    <device udi="/org/kde/solid/fakehw/bridge1">
+        <property key="interfaces">Block,StorageVolume,StorageAccess</property>
+        <property key="parent">/org/kde/solid/fakehw/bridge</property>
+        <property key="usage">filesystem</property>
+        <property key="label">bridge1</property>
+        <property key="fsType">ext4</property>
+        <property key="size">1048576</property>
+        <property key="isMounted">false</property>
+        <property key="mountPoint">/tmp/bridge1</property>
+    </device>
+    <device udi="/org/kde/solid/fakehw/bridge2">
+        <property key="interfaces">Block,StorageVolume,StorageAccess</property>
+        <property key="parent">/org/kde/solid/fakehw/bridge</property>
+        <property key="usage">filesystem</property>
+        <property key="label">bridge2</property>
+        <property key="fsType">ext4</property>
+        <property key="size">1048576</property>
+        <property key="isMounted">false</property>
+        <property key="mountPoint">/tmp/bridge2</property>
+    </device>
+    <device udi="/org/kde/solid/fakehw/disc">
+        <property key="interfaces">Block,StorageVolume,StorageAccess,OpticalDisc</property>
+        <property key="parent">/org/kde/solid/fakehw/reader</property>
+        <property key="usage">filesystem</property>
+        <property key="label">disc</property>
+        <property key="fsType">iso9660</property>
+        <property key="size">1048576</property>
+        <property key="isMounted">false</property>
+        <property key="mountPoint">/tmp/disc</property>
+    </device>
+    <device udi="/org/kde/solid/fakehw/card1">
+        <property key="interfaces">Block,StorageVolume,StorageAccess</property>
+        <property key="parent">/org/kde/solid/fakehw/card</property>
+        <property key="usage">filesystem</property>
+        <property key="label">card1</property>
+        <property key="fsType">ext4</property>
+        <property key="size">1048576</property>
+        <property key="isMounted">false</property>
+        <property key="mountPoint">/tmp/card1</property>
+    </device>
+    <device udi="/org/kde/solid/fakehw/blank">
+        <property key="interfaces">Block,StorageVolume,OpticalDisc</property>
+        <property key="parent">/org/kde/solid/fakehw/reader</property>
+        <property key="usage">unused</property>
+        <property key="isBlank">true</property>
+        <property key="label">Blank CD</property>
+    </device>
 </machine>
