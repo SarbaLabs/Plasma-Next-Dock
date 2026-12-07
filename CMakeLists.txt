@@ -47,7 +47,7 @@ qt6_generate_wayland_protocol_client_sources(plasma-next-dock ${wayland_codegen_
     ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-screen-edge-v1.xml)
 set(DOCK_QML_FILES
     qml/ModulePopup.qml qml/ModulesSettings.qml qml/SeparatorSettings.qml qml/ModuleAppearanceSettings.qml qml/ModuleSettingsHost.qml qml/ApplicationsSettings.qml qml/ApplicationChooser.qml qml/ExternalDrop.qml
-    qml/TaskIconArtwork.qml qml/TaskBounce.qml
+    qml/TaskIconArtwork.qml qml/TaskBounce.qml qml/HoverAnimation.qml
     qml/BehaviorSettings.qml qml/code/TaskBehavior.js
     qml/TaskStatus.qml qml/StatusOverlay.qml qml/MediaControls.qml qml/AudioService.qml
     qml/SettingsForm.qml qml/Measure.qml qml/DockPalette.qml qml/ColorSetting.qml qml/CapsuleBackground.qml qml/DockIndicators.qml qml/IndicatorsSettings.qml qml/CustomIndicators.qml qml/NativeTaskIndicator.qml qml/GroupExpanderOverlay.qml qml/IndicatorTaskState.qml qml/code/IndicatorLogic.js

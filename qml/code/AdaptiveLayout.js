@@ -5,12 +5,52 @@
 function zoomBudget(radius) {
     if (radius === 0) return 1;
     let weight = 1;
-    for (let i = 1; i <= radius; ++i) weight += 2 * Math.pow(1 - i / (radius + 0.4), 2);
+    for (let i = 1; i <= radius; ++i) weight += 2 * centeredWeight(i, radius);
     return Math.max(2, weight);
 }
-function hoverWeight(distance, radius) {
-    const factor = Math.max(0, 1 - Math.abs(distance) / (radius === 0 ? 0.5 : radius + 0.4));
-    return factor * factor;
+function centeredWeight(steps, radius) {
+    const strength = Math.max(0, 1 - steps / (radius + 0.4));
+    return strength * strength;
+}
+// Cache a wave centered on each eligible icon. Near the end of a run,
+// distribute the missing side over the neighbors still within reach. Each
+// wave in that run occupies the same width, even when only one icon fits.
+function hoverProfiles(zones, radius) {
+    const profiles = [];
+    const sums = [0];
+    for (let d = 1; d <= radius; ++d) sums.push(sums[d - 1] + centeredWeight(d, radius));
+    for (let first = 0; first < zones.length;) {
+        let end = first + 1;
+        while (end < zones.length && zones[end] === zones[first]) ++end;
+        if (zones[first] !== null) {
+            const middle = Math.floor((end - first - 1) / 2);
+            const neighbors = sums[Math.min(radius, middle)] + sums[Math.min(radius, end - first - 1 - middle)];
+            for (let i = first; i < end; ++i) {
+                const left = Math.min(radius, i - first), right = Math.min(radius, end - 1 - i);
+                const available = sums[left] + sums[right];
+                const headroom = left + right - available;
+                const fill = headroom > 0 ? Math.max(0, neighbors - available) / headroom : 0;
+                const weights = [];
+                for (let d = -left; d <= right; ++d) {
+                    const weight = centeredWeight(Math.abs(d), radius);
+                    weights.push(weight + (1 - weight) * fill);
+                }
+                profiles[i] = {start: i - left, weights};
+            }
+        }
+        first = end;
+    }
+    return profiles;
+}
+function sampleWeight(profiles, center, index) {
+    const profile = profiles[center];
+    return profile ? (profile.weights[index - profile.start] ?? 0) : 0;
+}
+function hoverWeight(profiles, position, index, radius) {
+    if (radius === 0) return sampleWeight(profiles, Math.floor(position + 0.5), index);
+    const left = Math.floor(position);
+    const t = position - left;
+    return (1 - t) * sampleWeight(profiles, left, index) + t * sampleWeight(profiles, left + 1, index);
 }
 // Reserve the same zoom budget in the canvas and in animated delegates.
 // The renderer caps animation tails to this same fixed budget.
