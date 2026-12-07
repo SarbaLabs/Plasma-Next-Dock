@@ -242,6 +242,24 @@ QVariantMap DockSettings::normalized(const QVariantMap &input)
     zones["disabled"] = disabled;
     result["moduleZones"] = zones;
     result["enabledModules"] = enabled;
+
+    // A separator ID can be reused after deletion. Keep preferences only for
+    // separators that still exist in this profile.
+    auto preferences = result.value("moduleSettings").toMap();
+    for (auto it = preferences.begin(); it != preferences.end();) {
+        if (it.key().startsWith("#separator-") && !placed.contains(it.key())) it = preferences.erase(it);
+        else ++it;
+    }
+    for (const auto &id : placed) {
+        if (!id.startsWith("#separator-")) continue;
+        auto options = preferences.value(id).toMap();
+        const auto style = options.value("style").toString();
+        if (style != "dash" && style != "dot" && style != "invisible") options["style"] = "bar";
+        // Zero follows the dock's existing icon and zone spacing.
+        options["space"] = std::clamp(options.value("space").toInt(), 0, 256);
+        preferences[id] = options;
+    }
+    result["moduleSettings"] = preferences;
     QStringList launchers;
     for (const auto &entry : result["launchers"].toStringList()) {
         const QUrl url(entry);

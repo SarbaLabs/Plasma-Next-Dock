@@ -241,6 +241,101 @@ TestCase {
             testEnvironment.setEdge(0);
         }
     }
+    function test_firstContactBeforeOverflow() {
+        // The long left block reaches the centered pins before the right block.
+        const items = [
+            {row: 0, block: "folders", zone: -1, width: 180},
+            {row: 1, block: "#separator-left", zone: -1, width: 6, separator: true},
+            {row: 2, block: "#pinned", zone: 0, width: 200},
+            {row: 3, block: "#separator-right", zone: 0, width: 6, separator: true},
+            {row: 4, block: "trash", zone: 1, width: 40}
+        ];
+        const layout = length => Adaptive.arrange(items, length, 0, 10, 16, true, 0.5);
+        const touching = layout(592);
+        verify(touching.positions[1]);
+        verify(!touching.positions[3]);
+        compare(touching.apps["#pinned"].width, 200);
+        const separated = layout(593);
+        verify(!separated.positions[1]);
+        verify(!separated.positions[3]);
+        compare(separated.zones[0].width, 180);
+    }
+    function test_separatorStylesAndSpace() {
+        const root = dock.item;
+        const tasks = findChild(root, "taskSourceLoader").item.tasks;
+        const bar = findChild(root, "capsuleBackground");
+        const changes = {zoom: 1, extendDock: false, freeLayout: true, capsuleThickness: 16, iconOffset: 13};
+        const saved = {moduleSettings: dockOptions.moduleSettings, edge: dockOptions.edge, iconSpacing: dockOptions.iconSpacing};
+        for (const key of Object.keys(changes)) saved[key] = dockOptions[key];
+        try {
+            testEnvironment.behaviorOptions(changes);
+            tasks.insert(0, {dockBlock: "menu", dockZone: -1});
+            tasks.insert(1, {dockBlock: "#separator-1", dockZone: -1, isSeparator: true});
+            const slot = findChild(root, "task1");
+            const marker = findChild(root, "moduleSeparator1");
+            const before = findChild(root, "task0"), after = findChild(root, "task2");
+            for (let edge = 0; edge < 4; ++edge) {
+                testEnvironment.setEdge(edge);
+                for (const style of ["bar", "dash", "dot", "invisible"]) {
+                    const space = style === "invisible" ? 53 : 35;
+                    testEnvironment.behaviorOptions({moduleSettings: {"#separator-1": {style, space}}});
+                    tryCompare(slot, "width", space);
+                    compare(marker.visible, style !== "invisible");
+                    const gap = after.mapToItem(before, 0, 0).x - before.width;
+                    fuzzyCompare(gap, space, 0.01);
+                    if (!marker.visible) continue;
+                    fuzzyCompare(marker.x + marker.width / 2, space / 2, 0.51);
+                    const center = marker.mapToItem(bar, marker.width / 2, marker.height / 2);
+                    if (style !== "bar") fuzzyCompare(root.vertical ? center.x : center.y, root.barThickness / 2, 0.01);
+                    const shape = marker.mapToItem(root, Qt.rect(0, 0, marker.width, marker.height));
+                    if (style === "dot") fuzzyCompare(shape.width, shape.height, 0.01);
+                    else compare(shape.width > shape.height, (style === "dash") !== root.vertical);
+                }
+            }
+            testEnvironment.behaviorOptions({moduleSettings: {}, iconSpacing: 7});
+            tryCompare(slot, "width", 6);
+            compare(marker.style, "bar");
+            fuzzyCompare(after.mapToItem(before, 0, 0).x - before.width, 6 + 2 * 7, 0.01);
+            testEnvironment.behaviorOptions({moduleSettings: {"#separator-1": {style: "invisible", space: 53}}, extendDock: true});
+            tryVerify(() => !slot.visible && !slot.placement);
+        } finally {
+            tasks.remove(0, 2);
+            testEnvironment.behaviorOptions(saved);
+        }
+    }
+    function test_separatorBetweenZones() {
+        const root = dock.item;
+        const tasks = findChild(root, "taskSourceLoader").item.tasks;
+        const count = tasks.count;
+        const saved = {extendDock: dockOptions.extendDock, edge: dockOptions.edge, zoom: dockOptions.zoom};
+        try {
+            tasks.insert(0, {dockBlock: "org.sarbalabs.appmenu", dockZone: -1});
+            tasks.insert(1, {dockBlock: "#separator-1", dockZone: -1, isSeparator: true});
+            tasks.append({dockBlock: "#separator-2", dockZone: 1, isSeparator: true});
+            tasks.append({dockBlock: "org.sarbalabs.trash", dockZone: 1});
+            const left = findChild(root, "moduleSeparator1");
+            const right = findChild(root, "moduleSeparator" + (count + 2));
+            for (let edge = 0; edge < 4; ++edge) {
+                testEnvironment.behaviorOptions({edge, zoom: 1, extendDock: false});
+                tryVerify(() => left.visible && right.visible);
+                testEnvironment.behaviorOptions({extendDock: true});
+                tryVerify(() => !left.visible && !right.visible);
+                for (let i = 0; i < 40; ++i) tasks.insert(2, {dockBlock: "#pinned", dockZone: 0});
+                tryVerify(() => left.visible && right.visible);
+                const pins = findChild(root, "pinnedViewport");
+                verify(pins.overflow);
+                const marker = left.mapToItem(root, 0, 0);
+                pins.contentX = pins.contentWidth - pins.width;
+                compare(left.mapToItem(root, 0, 0), marker);
+                tasks.remove(2, 40);
+                tryVerify(() => !left.visible && !right.visible);
+            }
+        } finally {
+            tasks.remove(tasks.count - 2, 2);
+            tasks.remove(0, tasks.count - count);
+            testEnvironment.behaviorOptions(saved);
+        }
+    }
     function test_splitExtendedDock() {
         const root = dock.item;
         const tasks = findChild(root, "taskSourceLoader").item.tasks;

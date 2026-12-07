@@ -26,20 +26,30 @@ Item {
     // Coalesce launcher-to-window row replacement before resizing the surface.
     property int layoutCount: 0
     property int separators: 0
+    property real separatorSpace: 0
     property int modelRevision: 0
     function syncTaskCount() {
         ++modelRevision;
         layoutCount = repeater.count;
-        let leading = 0, trailing = 0, boundaries = 0;
+        let leading = 0, trailing = 0, boundaries = 0, space = 0;
+        let previousCustomSpace = false;
+        const spacing = dockOptions.iconSpacing ?? 10;
         for (let row = 0; row < layoutCount; ++row) {
             const slot = repeater.slotAt(row);
             if (slot?.zone < 0) ++leading;
             if (slot?.zone > 0) ++trailing;
-            if (slot?.separator) ++boundaries;
+            if (slot?.separator) {
+                ++boundaries;
+                space += (slot.customSpace || 6) + spacing;
+            }
+            // A custom space includes the gaps on both sides of its slot.
+            if (row > 0 && (slot?.customSpace || previousCustomSpace)) space -= spacing;
+            previousCustomSpace = !!slot?.customSpace;
         }
         leadingCount = leading;
         trailingCount = trailing;
         separators = boundaries;
+        separatorSpace = space;
         syncAnimatedWeight();
     }
     property int leadingCount: 0
@@ -67,7 +77,7 @@ Item {
         dockOptions.iconSpacing === undefined ? 10 : dockOptions.iconSpacing,
         dockOptions.horizontalPadding === undefined ? 12 : dockOptions.horizontalPadding,
         dockOptions.freeLayout ? 0 : (dockOptions.verticalPadding ?? 10),
-        blastRadius, dockOptions.hoverLift === undefined ? 0 : dockOptions.hoverLift, bounceHeight, separators * 6 + Math.min(separators, Math.max(0, layoutCount - 1)) * (dockOptions.iconSpacing ?? 10),
+        blastRadius, dockOptions.hoverLift === undefined ? 0 : dockOptions.hoverLift, bounceHeight, separatorSpace,
         dockOptions.freeLayout ? dockOptions.capsuleThickness : 0, dockOptions.iconOffset ?? 0)
     readonly property real fitScale: layoutMetrics.scale
     readonly property real base: layoutMetrics.base
@@ -543,7 +553,7 @@ Item {
                     items.push({row: -1, block, zone: root.zoneOf(block), width: root.insertionSpace - taskRow.spacing});
                 }
                 const slot = row < repeater.count ? repeater.slotAt(row) : null;
-                if (slot) items.push({row, block: slot.block, zone: slot.zone, width: slot.width});
+                if (slot) items.push({row, block: slot.block, zone: slot.zone, width: slot.width, separator: slot.separator, customSpace: slot.customSpace});
             }
             return Adaptive.arrange(items, width, root.endPadding, taskRow.spacing,
                 taskRow.spacing + 6 * root.fitScale, root.split, root.alignmentFactor);
@@ -596,6 +606,7 @@ Item {
                             readonly property var model: cell.model
                             readonly property int zone: model.dockZone ?? 0
                             readonly property var placement: axisFrame.layout.positions[index]
+                            visible: !separator || !!placement
                             // Animate the gap within its block when a drag crosses another icon.
                             readonly property real insertionShift: root.insertionRow >= 0 && index >= root.insertionRow
                                 && block === (externalDrop.preview?.moduleId || "#pinned") ? root.insertionSpace : 0
@@ -697,16 +708,23 @@ Item {
                             }
                             onLaunchKeyChanged: { Qt.callLater(root.remapPointer); Qt.callLater(root.resumeLaunchFeedback); }
                             Component.onCompleted: { animatedFactor = factor; componentReady = true; Qt.callLater(root.remapPointer); Qt.callLater(root.resumeLaunchFeedback); }
-                            width: separator ? 6 * root.fitScale : size
+                            readonly property var separatorOptions: separator ? dockOptions.moduleSettings?.[block] : null
+                            readonly property int customSpace: separatorOptions?.space ?? 0
+                            onCustomSpaceChanged: if (separator) Qt.callLater(root.syncTaskCount)
+                            width: separator ? (customSpace || 6) * root.fitScale : size
                             Rectangle {
-                                visible: slot.separator
+                                readonly property string style: slot.separatorOptions?.style ?? "bar"
+                                readonly property real diameter: Math.min(slot.width, root.base * 0.2, root.barThickness)
+                                visible: slot.separator && style !== "invisible"
                                 objectName: "moduleSeparator" + slot.index
-                                width: Math.max(1, root.fitScale)
-                                height: root.base * 0.65
+                                width: style === "dot" ? diameter : style === "dash" ? Math.min(slot.width, root.base * 0.35) : 1
+                                height: style === "dot" ? diameter : style === "dash" ? Math.min(2, root.barThickness)
+                                    : root.base * 0.65
+                                radius: style === "dot" ? diameter / 2 : 0
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                y: (dockOptions.edge === 1 || dockOptions.edge === 3)
-                                    ? root.iconEdge + (root.base - height) / 2
-                                    : slot.height - root.iconEdge - (root.base + height) / 2
+                                readonly property real centerDepth: style === "bar" ? root.iconEdge + root.base / 2
+                                    : root.edgeSpacing + root.barThickness / 2
+                                y: (dockOptions.edge === 1 || dockOptions.edge === 3 ? centerDepth : slot.height - centerDepth) - height / 2
                                 color: Kirigami.Theme.textColor
                                 opacity: 0.45
                             }
@@ -1099,7 +1117,7 @@ Item {
             }
             for (let row = 0; row < repeater.count; ++row) {
                 const slot = repeater.slotAt(row);
-                if (!slot || slot.pinned || (root.split && slot.zone !== zone)) continue;
+                if (!slot || !slot.visible || slot.pinned || (root.split && slot.zone !== zone)) continue;
                 const pane = slot.scrollPane;
                 const x = pane?.overflow ? pane.x : slot.mapToItem(axisFrame, 0, 0).x;
                 const width = pane?.overflow ? pane.width : slot.width;
@@ -1115,7 +1133,7 @@ Item {
             const pinOrder = root.blocks.indexOf("#pinned");
             for (let row = 0; row < repeater.count; ++row) {
                 const slot = repeater.slotAt(row);
-                if (!slot) continue;
+                if (!slot || !slot.visible) continue;
                 if (folders) {
                     if (!slot.entry?.directoryInsertion) continue;
                 } else if (!slot.pinned || slot.entry) {

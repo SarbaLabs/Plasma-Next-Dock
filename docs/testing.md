@@ -1579,3 +1579,19 @@ The application overflow regression fills the unpinned block, then both blocks,
 then only the pinned block. In compact and extended layouts, the wheel moves
 only the block under the pointer. It checks the fixed Trash position on all
 four edges and offset recovery after removing the extra rows.
+
+The zone-boundary regression places dividers on both sides of the center
+application block. On each screen edge it checks compact mode, an extended
+dock with space between zones, overflow and recovery after closing windows.
+Both dividers stay anchored while scrolling.
+
+Separator settings tests open the gear, change the style and width, and check
+that preferences follow the separator across moves and a reload. Reusing a
+deleted ID restores the defaults. The rendering test checks the four styles
+on all edges, the measured gap between neighboring blocks, and restoration
+of the usual bar and spacing.
+
+The module model test places consecutive separators within each zone and
+across all three zones. It checks the surviving separator ID, closes the
+last unpinned window so the two runs merge, then restores that window and
+checks that each boundary recovers its original separator.

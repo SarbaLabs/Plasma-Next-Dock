@@ -46,6 +46,31 @@ private Q_SLOTS:
         QVERIFY(!restored.removeSelected());
         QCOMPARE(DockProfiles(file, true, {}).profiles().size(), 1);
     }
+    void separatorPreferences() {
+        QTemporaryDir dir;
+        const auto file = dir.filePath("dock.ini");
+        DockSettings settings(file);
+        const QString a = "#separator-1", b = "#separator-2";
+        QVariantMap zones{{"center", QStringList{a, "#pinned", b}}};
+        QVERIFY(settings.apply({{"moduleZones", zones}, {"iconSpacing", 8}}));
+        QVERIFY(settings.updateModuleSettings(a, {{"style", "invisible"}, {"space", 37}}));
+        QVERIFY(settings.updateModuleSettings(b, {{"style", "dot"}}));
+        zones["center"] = QStringList{b, "#pinned", a};
+        QVERIFY(settings.apply({{"moduleZones", zones}}));
+        const auto saved = DockSettings(file).values().value("moduleSettings").toMap();
+        QCOMPARE(saved[a].toMap().value("space").toInt(), 37);
+        QCOMPARE(saved[a].toMap().value("style").toString(), "invisible");
+        QCOMPARE(saved[b].toMap().value("space").toInt(), 0);
+        QCOMPARE(saved[b].toMap().value("style").toString(), "dot");
+        zones["center"] = QStringList{"#pinned", b};
+        QVERIFY(settings.apply({{"moduleZones", zones}}));
+        QVERIFY(!settings.values()["moduleSettings"].toMap().contains(a));
+        zones["left"] = QStringList{a};
+        QVERIFY(settings.apply({{"moduleZones", zones}}));
+        const auto fresh = settings.values()["moduleSettings"].toMap().value(a).toMap();
+        QCOMPARE(fresh.value("style").toString(), "bar");
+        QCOMPARE(fresh.value("space").toInt(), 0);
+    }
     void optionalLoginEntry() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());

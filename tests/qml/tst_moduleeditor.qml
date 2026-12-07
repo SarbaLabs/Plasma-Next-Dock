@@ -10,8 +10,13 @@ TestCase {
     width: 600; height: 480
     QtObject {
         id: profile
-        property var values: ({moduleZones: {left: [], center: ["#pinned"], disabled: [], right: ["a"]}})
-        function apply(changes) { values = changes; }
+        property var values: ({moduleSettings: {}, moduleZones: {left: [], center: ["#pinned"], disabled: [], right: ["a"]}})
+        function updateModuleSettings(id, changes) {
+            const settings = Object.assign({}, values.moduleSettings);
+            settings[id] = Object.assign({}, settings[id], changes);
+            apply({moduleSettings: settings});
+        }
+        function apply(changes) { values = Object.assign({}, values, changes); }
     }
     function test_dragAcrossAndWithinColumns() {
         const page = createTemporaryObject(Qt.createComponent("qrc:/qml/ModulesSettings.qml"), test,
@@ -42,6 +47,19 @@ TestCase {
         page.addSeparator(2);
         page.addSeparator(2);
         page.moveBlock("#separator-2", 0, 0);
+        const gear = findChild(page, "configure-#separator-2");
+        verify(gear.visible);
+        mouseClick(gear);
+        tryVerify(() => !!findChild(page, "separatorSettingsWindow"));
+        const dialog = findChild(page, "separatorSettingsWindow");
+        verify(dialog.visible);
+        findChild(dialog, "separatorStyleControl").activated(3);
+        const space = findChild(dialog, "separatorSpaceControl");
+        space.value = 45;
+        space.valueModified();
+        compare(profile.values.moduleSettings["#separator-2"], {style: "invisible", space: 45});
+        verify(!profile.values.moduleSettings["#separator-1"]);
+        dialog.close();
         page.removeSeparator("#separator-1");
         compare(profile.values.moduleZones.left, ["#separator-2", "#pinned"]);
         compare(profile.values.moduleZones.right, ["b", "c"]);

@@ -45,7 +45,7 @@ private:
     QPointer<QAbstractItemModel> m_tasks;
     QString block(const QModelIndex &source) const;
     QStringList m_blocks{"#pinned"};
-    QStringList m_separators;
+    bool m_hasSeparators = false;
     QHash<QString, int> m_zones;
     QHash<QString, QString> m_owners;
     bool m_layoutRolesPending = false;
