@@ -15,7 +15,9 @@ void MenuTarget::bind(QAbstractItemModel *model, int row)
     if (m_model) disconnect(m_model, nullptr, this, nullptr);
     m_model = model;
     m_index = model ? model->index(row, 0) : QModelIndex();
-    if (model) {
+    // Module and background menus have no task. Updates from the task model
+    // (including popup visibility changes) must not dismiss those menus.
+    if (m_index.isValid()) {
         connect(model, &QAbstractItemModel::dataChanged, this, &MenuTarget::refresh);
         connect(model, &QAbstractItemModel::rowsRemoved, this, &MenuTarget::refresh);
         connect(model, &QAbstractItemModel::rowsMoved, this, &MenuTarget::refresh);

@@ -1523,3 +1523,15 @@ The split layout also exercises promoting a running task to a pin while its
 module rows move or are replaced. In a CachyOS KWin session, dragging Info
 Center from the unpinned module between Firefox and Konsole kept all six pins
 visible with center and end alignment. The outer modules remained accessible.
+
+### Module context menus after a tooltip
+
+On CachyOS Wayland, waiting for the Trash tooltip and then right-clicking
+reproduced the disappearing menu before the fix. With the fix the menu
+stayed open. Repeating the hover and right-click on a folder, the application
+menu and pinned Dolphin also left their respective menus open.
+
+The native menu regression test opens a module menu while the task model is
+populated, removes an unrelated task and checks that the module action remains
+available. The companion task-menu test checks the opposite lifetime rule:
+removing the targeted application closes its menu.
