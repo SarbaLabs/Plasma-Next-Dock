@@ -1589,7 +1589,8 @@ Separator settings tests open the gear, change the style and width, and check
 that preferences follow the separator across moves and a reload. Reusing a
 deleted ID restores the defaults. The rendering test checks the four styles
 on all edges, the measured gap between neighboring blocks, and restoration
-of the usual bar and spacing.
+of the usual bar and spacing. In Free mode it compares each visible mark with
+the neighboring icon at two icon offsets on all four edges.
 
 The module model test places consecutive separators within each zone and
 across all three zones. It checks the surviving separator ID, closes the

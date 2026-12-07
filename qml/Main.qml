@@ -722,8 +722,7 @@ Item {
                                     : root.base * 0.65
                                 radius: style === "dot" ? diameter / 2 : 0
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                readonly property real centerDepth: style === "bar" ? root.iconEdge + root.base / 2
-                                    : root.edgeSpacing + root.barThickness / 2
+                                readonly property real centerDepth: root.iconEdge + root.base / 2
                                 y: (dockOptions.edge === 1 || dockOptions.edge === 3 ? centerDepth : slot.height - centerDepth) - height / 2
                                 color: Kirigami.Theme.textColor
                                 opacity: 0.45

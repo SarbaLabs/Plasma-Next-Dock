@@ -263,7 +263,6 @@ TestCase {
     function test_separatorStylesAndSpace() {
         const root = dock.item;
         const tasks = findChild(root, "taskSourceLoader").item.tasks;
-        const bar = findChild(root, "capsuleBackground");
         const changes = {zoom: 1, extendDock: false, freeLayout: true, capsuleThickness: 16, iconOffset: 13};
         const saved = {moduleSettings: dockOptions.moduleSettings, edge: dockOptions.edge, iconSpacing: dockOptions.iconSpacing};
         for (const key of Object.keys(changes)) saved[key] = dockOptions[key];
@@ -273,6 +272,7 @@ TestCase {
             tasks.insert(1, {dockBlock: "#separator-1", dockZone: -1, isSeparator: true});
             const slot = findChild(root, "task1");
             const marker = findChild(root, "moduleSeparator1");
+            const icon = findChild(root, "icon2");
             const before = findChild(root, "task0"), after = findChild(root, "task2");
             for (let edge = 0; edge < 4; ++edge) {
                 testEnvironment.setEdge(edge);
@@ -285,8 +285,11 @@ TestCase {
                     fuzzyCompare(gap, space, 0.01);
                     if (!marker.visible) continue;
                     fuzzyCompare(marker.x + marker.width / 2, space / 2, 0.51);
-                    const center = marker.mapToItem(bar, marker.width / 2, marker.height / 2);
-                    if (style !== "bar") fuzzyCompare(root.vertical ? center.x : center.y, root.barThickness / 2, 0.01);
+                    for (const offset of [0, 22]) {
+                        testEnvironment.behaviorOptions({iconOffset: offset});
+                        const center = marker.mapToItem(icon, marker.width / 2, marker.height / 2);
+                        fuzzyCompare(root.vertical ? center.x : center.y, icon.width / 2, 0.01);
+                    }
                     const shape = marker.mapToItem(root, Qt.rect(0, 0, marker.width, marker.height));
                     if (style === "dot") fuzzyCompare(shape.width, shape.height, 0.01);
                     else compare(shape.width > shape.height, (style === "dash") !== root.vertical);
