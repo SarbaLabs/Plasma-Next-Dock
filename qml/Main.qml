@@ -26,30 +26,24 @@ Item {
     // Coalesce launcher-to-window row replacement before resizing the surface.
     property int layoutCount: 0
     property int separators: 0
+    property int modelRevision: 0
     function syncTaskCount() {
+        ++modelRevision;
         layoutCount = repeater.count;
-        let leading = 0, trailing = 0, boundaries = 0, leftLines = 0, rightLines = 0;
+        let leading = 0, trailing = 0, boundaries = 0;
         for (let row = 0; row < layoutCount; ++row) {
             const slot = repeater.slotAt(row);
             if (slot?.zone < 0) ++leading;
             if (slot?.zone > 0) ++trailing;
-            if (slot?.separator) {
-                ++boundaries;
-                if (slot.zone < 0) ++leftLines;
-                if (slot.zone > 0) ++rightLines;
-            }
+            if (slot?.separator) ++boundaries;
         }
         leadingCount = leading;
         trailingCount = trailing;
         separators = boundaries;
-        leadingSeparators = leftLines;
-        trailingSeparators = rightLines;
         syncAnimatedWeight();
     }
     property int leadingCount: 0
     property int trailingCount: 0
-    property int leadingSeparators: 0
-    property int trailingSeparators: 0
     readonly property var zones: dockOptions.moduleZones || {left: [], center: ["#pinned"], right: []}
     readonly property var blocks: [...zones.left, ...zones.center, ...zones.right]
     function zoneOf(id) {
@@ -74,8 +68,7 @@ Item {
         dockOptions.horizontalPadding === undefined ? 12 : dockOptions.horizontalPadding,
         dockOptions.freeLayout ? 0 : (dockOptions.verticalPadding ?? 10),
         blastRadius, dockOptions.hoverLift === undefined ? 0 : dockOptions.hoverLift, bounceHeight, separators * 6 + Math.min(separators, Math.max(0, layoutCount - 1)) * (dockOptions.iconSpacing ?? 10),
-        dockOptions.freeLayout ? dockOptions.capsuleThickness : 0, dockOptions.iconOffset ?? 0,
-        split ? leadingCount + trailingCount : 0)
+        dockOptions.freeLayout ? dockOptions.capsuleThickness : 0, dockOptions.iconOffset ?? 0)
     readonly property real fitScale: layoutMetrics.scale
     readonly property real base: layoutMetrics.base
     readonly property real edgeSpacing: layoutMetrics.gap
@@ -155,7 +148,8 @@ Item {
             row = (row + step + repeater.count) % repeater.count;
         if (repeater.slotAt(row)?.separator) { keyboardItem = null; return; }
         keyboardItem = repeater.slotAt(row);
-        if (!keyboardItem || (split && keyboardItem.zone !== 0)) return;
+        const viewport = keyboardItem?.scrollPane;
+        if (!viewport || !viewport.overflow) return;
         const icon = keyboardItem.iconItem;
         const rect = icon.mapToItem(viewport.contentItem, Qt.rect(0, 0, icon.width, icon.height));
         if (rect.x < viewport.contentX) viewport.contentX = Math.max(0, rect.x);
@@ -222,7 +216,8 @@ Item {
         onDisplayedChanged: root.refreshHover()
     }
     function insideSlotZone(slot, position) {
-        return !split || slot.zone !== 0 || viewport.contains(viewport.mapFromItem(root, position));
+        const pane = slot.scrollPane;
+        return !pane?.overflow || pane.contains(pane.mapFromItem(root, position));
     }
     function slotContains(slot, position) {
         return insideSlotZone(slot, position) && slot.inputItem.contains(slot.inputItem.mapFromItem(root, position));
@@ -277,22 +272,16 @@ Item {
     }
     // Bound only overlapping zoom animation tails, not preferred icon sizes.
     property real animatedWeight: 0
-    property real leadingWeight: 0
-    property real trailingWeight: 0
     // Multiple neighbors advance in one animation tick. Publish their combined
     // width once, so the capsule path and blur never see intermediate sums.
     function syncAnimatedWeight() {
-        let sum = 0, leading = 0, trailing = 0;
+        let sum = 0;
         for (let row = 0; row < repeater.count; ++row) {
             const slot = repeater.itemAt(row)?.visualSlot;
             const weight = slot?.animatedFactor ?? 0;
             sum += weight;
-            if (slot?.zone < 0) leading += weight;
-            if (slot?.zone > 0) trailing += weight;
         }
         animatedWeight = sum;
-        leadingWeight = leading;
-        trailingWeight = trailing;
     }
     readonly property int blastRadius: dockOptions.blastRadius === undefined ? 2 : dockOptions.blastRadius
     readonly property real zoomBudget: Adaptive.zoomBudget(blastRadius)
@@ -363,11 +352,11 @@ Item {
         for (let i = 0; i < repeater.count; ++i) {
             const slot = repeater.slotAt(i);
             if (!slot || slot.separator) continue;
-            if (split && slot.zone && viewport.contains(viewport.mapFromItem(root, position))) continue;
-            if (split && !slot.zone) {
-                if (!viewport.contains(viewport.mapFromItem(root, position))) continue;
-                const local = slot.mapToItem(viewport, 0, 0);
-                if (local.x + slot.size <= 0 || local.x >= viewport.width) continue;
+            if (!insideSlotZone(slot, position)) continue;
+            const pane = slot.scrollPane;
+            if (pane?.overflow) {
+                const start = slot.mapToItem(pane, 0, 0).x;
+                if (start + slot.size <= 0 || start >= pane.width) continue;
             }
             const center = slot.mapToItem(root, slot.size / 2, slot.height / 2);
             const delta = coordinate - (vertical ? center.y : center.x);
@@ -388,18 +377,9 @@ Item {
         + (hovering ? maximum + (dockOptions.hoverLift ?? 0) * fitScale : base)
     onHoverDepthChanged: queueGeometry()
     function syncGeometry() {
-        const start = Math.max(0, taskRow.x - viewport.contentX);
-        const end = Math.min(viewport.width, taskRow.x + taskRow.width + insertionSpace - viewport.contentX);
-        const y = dockOptions.edge === 1 || dockOptions.edge === 3 ? 0 : viewport.height - hoverDepth;
-        const band = [];
-        function include(item, x, width) {
-            if (width > 0) band.push(item.mapToItem(root, Qt.rect(x, y, width, hoverDepth)));
-        }
-        if (split) {
-            if (leadingCount) include(axisFrame, endPadding, axisFrame.leftWidth);
-            if (trailingCount) include(axisFrame, axisFrame.width - endPadding - axisFrame.rightWidth, axisFrame.rightWidth);
-            include(viewport, axisFrame.centerOffset, Math.min(axisFrame.centerSpan, viewport.width));
-        } else if (repeater.count) include(viewport, start, end - start);
+        const y = dockOptions.edge === 1 || dockOptions.edge === 3 ? 0 : axisFrame.height - hoverDepth;
+        const band = axisFrame.layout.zones.filter(z => z.width > 0).map(z =>
+            axisFrame.mapToItem(root, Qt.rect(z.start, y, z.width, hoverDepth)));
         dockController.setGeometry(Qt.rect(bar.x, bar.y, bar.width, bar.height), 0, band, dockOptions.edge, bar.corners, root.interactionBounds, root.dodgeBounds);
     }
     // KDE reads the delegate rectangle in surface-local coordinates on Wayland.
@@ -410,12 +390,12 @@ Item {
         interval: 50
         onTriggered: {
             if (!root.Window.window?.visible || !taskSource.item?.publishMinimizeTarget) return;
-            const centerBounds = viewport.mapToItem(root, Qt.rect(0, 0, viewport.width, viewport.height));
             const fullBounds = axisFrame.mapToItem(root, Qt.rect(0, 0, axisFrame.width, axisFrame.height));
             for (let row = 0; row < repeater.count; ++row) {
                 const slot = repeater.slotAt(row);
                 if (!slot?.windowIds) continue;
-                const bounds = root.split && slot.zone ? fullBounds : centerBounds;
+                const pane = slot.scrollPane;
+                const bounds = pane?.overflow ? pane.mapToItem(root, Qt.rect(0, 0, pane.width, pane.height)) : fullBounds;
                 const icon = slot.iconItem;
                 const rect = icon.mapToItem(root, Qt.rect(0, 0, icon.width, icon.height));
                 const x = Math.round(Math.max(bounds.x, Math.min(rect.x, (bounds.x + bounds.width) - 1)));
@@ -553,58 +533,50 @@ Item {
         x: root.interactionBounds.x + (root.interactionBounds.width - width) / 2 + (root.vertical ? (dockOptions.edge === 2 ? -1 : 1) * (dockOptions.borderWidth ?? 1) / 2 : 0)
         y: root.interactionBounds.y + (root.interactionBounds.height - height) / 2 + (!root.vertical ? (dockOptions.edge === 1 ? -1 : 1) * (dockOptions.borderWidth ?? 1) / 2 : 0)
         rotation: root.vertical ? 90 : 0
-        // The row measures every delegate in model order. Side delegates paint
-        // on this fixed surface while the center uses the clipped Flickable.
-        readonly property real gap: taskRow.spacing + 6 * root.fitScale
-        // Pinning can replace or move a delegate without changing the row count.
-        // Compute each zone from its members, independently of Row's polish pass.
-        function zoneWidth(count, weight, lines) {
-            return (count - lines) * root.base + lines * 6 * root.fitScale + Math.max(0, count - 1) * taskRow.spacing
-                + weight * (root.maximum - root.base) * root.zoomBudgetScale;
-        }
-        readonly property real leftWidth: zoneWidth(root.leadingCount, root.leadingWeight, root.leadingSeparators)
-        readonly property real rightWidth: zoneWidth(root.trailingCount, root.trailingWeight, root.trailingSeparators)
-        readonly property real centerStart: root.leadingCount ? leftWidth + taskRow.spacing : 0
-        readonly property real centerWidth: zoneWidth(root.layoutCount - root.leadingCount - root.trailingCount,
-            Math.max(0, root.animatedWeight - root.leadingWeight - root.trailingWeight), root.separators - root.leadingSeparators - root.trailingSeparators)
-        readonly property int previewZone: root.zoneOf(externalDrop.preview?.moduleId || "#pinned")
-        readonly property real leftInset: root.endPadding + (root.leadingCount ? leftWidth + gap : 0)
-            + (previewZone < 0 ? root.insertionSpace : 0)
-        readonly property real rightInset: root.endPadding + (root.trailingCount ? rightWidth + gap : 0)
-            + (previewZone > 0 ? root.insertionSpace : 0)
-        readonly property real centerSpan: centerWidth + (previewZone === 0 ? root.insertionSpace : 0)
-        onLeftWidthChanged: root.queueGeometry()
-        onRightWidthChanged: root.queueGeometry()
-        onCenterSpanChanged: root.queueGeometry()
-        readonly property real centerOffset: Math.max(0, Math.min(viewport.width - centerSpan,
-            (width - centerSpan) / 2 - leftInset))
-        Flickable {
-            id: viewport
-            objectName: "taskViewport"
-            x: root.split ? axisFrame.leftInset : 0
-            width: root.split ? Math.max(1, axisFrame.width - axisFrame.leftInset - axisFrame.rightInset) : axisFrame.width
-            height: axisFrame.height
-            clip: root.split || !root.iconShadowEnabled || contentWidth > width
-            contentWidth: Math.max(width, root.split ? axisFrame.centerSpan : root.occupiedLength)
-            contentHeight: height
-            boundsBehavior: Flickable.StopAtBounds
-            // Left-button gestures belong to reorder, not competing flick grabs.
-            interactive: false
-            function clampScroll() {
-                contentX = Adaptive.scrollPosition(contentX, 0, contentWidth, width);
+        readonly property var layout: {
+            // Re-read slot identities after inserts, removals and same-count replacements.
+            const revision = root.modelRevision;
+            const items = [];
+            for (let row = 0; row <= repeater.count; ++row) {
+                if (row === root.insertionRow) {
+                    const block = externalDrop.preview?.moduleId || "#pinned";
+                    items.push({row: -1, block, zone: root.zoneOf(block), width: root.insertionSpace - taskRow.spacing});
+                }
+                const slot = row < repeater.count ? repeater.slotAt(row) : null;
+                if (slot) items.push({row, block: slot.block, zone: slot.zone, width: slot.width});
             }
+            return Adaptive.arrange(items, width, root.endPadding, taskRow.spacing,
+                taskRow.spacing + 6 * root.fitScale, root.split, root.alignmentFactor);
+        }
+        onLayoutChanged: root.queueGeometry()
+        component ApplicationPane: Flickable {
+            required property string block
+            readonly property var group: axisFrame.layout.apps[block]
+            readonly property bool overflow: contentWidth > width + 0.001
+            x: group?.x ?? 0
+            width: group?.width ?? 0
+            height: axisFrame.height
+            contentWidth: Math.max(width, group?.natural ?? 0)
+            contentHeight: height
+            clip: overflow
+            boundsBehavior: Flickable.StopAtBounds
+            interactive: false
+            function clampScroll() { contentX = Adaptive.scrollPosition(contentX, 0, contentWidth, width); }
             onContentWidthChanged: Qt.callLater(clampScroll)
             onWidthChanged: Qt.callLater(clampScroll)
             onContentXChanged: root.queueGeometry()
-            Row {
+        }
+        ApplicationPane { id: pins; objectName: "pinnedViewport"; block: "#pinned" }
+        ApplicationPane { id: windows; objectName: "unpinnedViewport"; block: "org.sarbalabs.unpinned" }
+        Item {
+            id: viewport
+            objectName: "centerZone"
+            x: axisFrame.layout.centerStart
+            width: Math.max(0, axisFrame.layout.centerEnd - x)
+            height: axisFrame.height
+            Item {
                 id: taskRow
-                layoutDirection: Qt.LeftToRight
-                LayoutMirroring.enabled: false
-                x: root.split ? axisFrame.centerOffset - axisFrame.centerStart : root.endPadding + Math.max(0, viewport.width - 2 * root.endPadding - width - root.insertionSpace) * root.alignmentFactor
-                height: viewport.height
-                spacing: (dockOptions.iconSpacing === undefined ? 10 : dockOptions.iconSpacing) * root.fitScale
-                onXChanged: root.queueGeometry()
-                onWidthChanged: root.queueGeometry()
+                readonly property real spacing: (dockOptions.iconSpacing ?? 10) * root.fitScale
                 Repeater {
                     id: repeater
                     function slotAt(row) { return itemAt(row)?.visualSlot ?? null; }
@@ -623,24 +595,25 @@ Item {
                             readonly property int index: cell.index
                             readonly property var model: cell.model
                             readonly property int zone: model.dockZone ?? 0
-                            readonly property real cellStart: cell.x
-                            readonly property real cellEnd: cell.x + width
-                            parent: root.split && (zone || root.dragIndex === index) ? axisFrame : cell
-                            x: parent === cell ? 0 : !zone ? viewport.x + taskRow.x + cell.x - viewport.contentX
-                                : zone < 0 ? root.endPadding + cell.x
-                                : axisFrame.width - root.endPadding - (taskRow.width - cell.x)
-                                    - (axisFrame.previewZone > 0 ? root.insertionSpace : 0)
+                            readonly property var placement: axisFrame.layout.positions[index]
+                            // Animate the gap within its block when a drag crosses another icon.
+                            readonly property real insertionShift: root.insertionRow >= 0 && index >= root.insertionRow
+                                && block === (externalDrop.preview?.moduleId || "#pinned") ? root.insertionSpace : 0
+                            readonly property Item scrollPane: block === pins.block ? pins : block === windows.block ? windows : null
+                            parent: scrollPane && root.dragIndex !== index ? scrollPane.contentItem : axisFrame
+                            x: (placement?.offset ?? 0) - insertionShift + (parent === axisFrame
+                                ? (placement?.group.x ?? 0) - (scrollPane?.contentX ?? 0) : 0)
                             objectName: "task" + index
                             onZoneChanged: Qt.callLater(root.syncTaskCount)
                             readonly property int nativeIndex: root.taskRows ? model.nativeTaskRow : index
                             readonly property var entry: root.taskRows ? model.moduleEntry : null
                             readonly property bool separator: !!model.isSeparator
-                            readonly property string block: model.dockBlock || (pinned ? "#pinned" : "")
+                            readonly property string block: model.dockBlock || (dockOptions.demo && !zone || pinned ? "#pinned" : "")
                             // Keep logical slots fixed while their artwork makes room for the drop.
                             z: root.dragIndex === index ? 1 : 0
                             transform: Translate {
                                 x: {
-                                    if (!root.dragging) return root.insertionRow >= 0 && slot.index >= root.insertionRow && (!root.split || slot.zone === axisFrame.previewZone) ? root.insertionStride : 0;
+                                    if (!root.dragging) return slot.insertionShift;
                                     if (slot.index === root.dragIndex) {
                                         const p = slot.parent.mapFromItem(null, reorder.centroid.scenePosition.x, reorder.centroid.scenePosition.y);
                                         return p.x - slot.x - slot.size / 2;
@@ -708,7 +681,7 @@ Item {
                             property alias inputItem: inputLane
                             readonly property bool pinned: !!model.IsLauncher || !!model.HasLauncher
                             onIndexChanged: {
-
+                                Qt.callLater(root.syncTaskCount);
                                 if (root.pointerTask === slot && index >= 0 && root.hovering && !root.dragging)
                                     root.pointerIndex = index + root.pointerFraction;
                                 Qt.callLater(root.remapPointer);
@@ -962,6 +935,11 @@ Item {
             }
         }
     }
+    function overflowingPaneAt(point) {
+        for (const pane of [pins, windows])
+            if (pane.overflow && pane.contains(pane.mapFromItem(root, point))) return pane;
+        return null;
+    }
     function scrollWheel(event, axis) {
         const pixel = event.pixelDelta;
         const angle = event.angleDelta;
@@ -973,7 +951,8 @@ Item {
             event.accepted = false;
             return;
         }
-        if (viewport.contentWidth <= viewport.width || (split && !viewport.contains(viewport.mapFromItem(root, event.x, event.y)))) {
+        const viewport = overflowingPaneAt(Qt.point(event.x, event.y));
+        if (!viewport) {
             const row = root.taskAt(Qt.point(event.x, event.y), false);
             if (row < 0 || root.nativeRow(row) < 0 || dockOptions.demo || dockOptions.wheelAction !== 1) { event.accepted = false; return; }
             const direction = Behavior.wheelCycle(axis === Qt.Vertical ? angle.y : angle.x,
@@ -989,7 +968,7 @@ Item {
     }
     component DockWheelHandler: WheelHandler {
         target: null
-        enabled: (viewport.contentWidth > viewport.width || dockOptions.wheelAction === 1) && !contextMenu.visibleMenu
+        enabled: (pins.overflow || windows.overflow || dockOptions.wheelAction === 1) && !contextMenu.visibleMenu
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: event => root.scrollWheel(event, orientation)
     }
@@ -1045,6 +1024,9 @@ Item {
                 if (!slot || (root.draggedModuleEntry
                     ? slot.entry?.moduleId !== root.draggedModuleEntry.moduleId || !slot.entry?.reorderable
                     : !slot.pinned)) continue;
+                const pane = slot.scrollPane;
+                if (pane?.overflow && i !== root.dragIndex &&
+                    (slot.x + slot.size <= pane.contentX || slot.x >= pane.contentX + pane.width)) continue;
                 const axis = slot.parent.mapFromItem(root, p.x, p.y).x;
                 const delta = Math.abs(axis - slot.x - slot.size / 2);
                 if (delta < distance) { nearest = i; distance = delta; }
@@ -1082,7 +1064,7 @@ Item {
     }
     ExternalDrop {
         id: externalDrop
-        scrollView: viewport
+        scrollView: located ? root.overflowingPaneAt(dragPoint) : null
         anchors.fill: parent
         enabled: !dockOptions.demo && !root.dragging
         tasksSource: taskSource.item
@@ -1118,8 +1100,10 @@ Item {
             for (let row = 0; row < repeater.count; ++row) {
                 const slot = repeater.slotAt(row);
                 if (!slot || slot.pinned || (root.split && slot.zone !== zone)) continue;
-                const x = slot.mapToItem(axisFrame, 0, 0).x;
-                if (root.blocks.indexOf(slot.block) < pinOrder) start = Math.max(start, x + slot.width - margin);
+                const pane = slot.scrollPane;
+                const x = pane?.overflow ? pane.x : slot.mapToItem(axisFrame, 0, 0).x;
+                const width = pane?.overflow ? pane.width : slot.width;
+                if (root.blocks.indexOf(slot.block) < pinOrder) start = Math.max(start, x + width - margin);
                 else { end = Math.min(end, x + margin); break; }
             }
             return axis >= start && axis <= end;

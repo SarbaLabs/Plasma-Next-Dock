@@ -15,7 +15,7 @@ function hoverWeight(distance, radius) {
 // Reserve the same zoom budget in the canvas and in animated delegates.
 // The renderer caps animation tails to this same fixed budget.
 // Sizing depends only on count/settings/output, never on animated row geometry.
-function metrics(count, preferred, zoom, available, crossAvailable, gap, iconSpacing = 10, endPadding = 12, crossPadding = 10, blastRadius = 2, hoverLift = 0, bounceHeight = 0, separatorSpace = 0, freeThickness = 0, iconOffset = 0, fixedEntries = 0) {
+function metrics(count, preferred, zoom, available, crossAvailable, gap, iconSpacing = 10, endPadding = 12, crossPadding = 10, blastRadius = 2, hoverLift = 0, bounceHeight = 0, separatorSpace = 0, freeThickness = 0, iconOffset = 0) {
     available = Math.max(1, available);
     crossAvailable = Math.max(1, crossAvailable);
     gap = Math.min(Math.max(0, gap), Math.max(0, crossAvailable - 1));
@@ -29,11 +29,7 @@ function metrics(count, preferred, zoom, available, crossAvailable, gap, iconSpa
     const crossDepth = animationDepth + (freeThickness ? 0 : 2 * crossPadding) + 4;
     const origin = freeThickness ? freeEdge : gap;
     const crossScale = Math.min(1, (crossAvailable - origin) / crossDepth);
-    // Fixed modules cannot scroll. On very crowded outputs, keep room for one
-    // central launcher and the gaps between the three zones even at peak zoom.
-    const fixedSpan = (fixedEntries + 1) * (preferred + iconSpacing) + 2 * endPadding + 12 + zoomReserve;
-    const minimumScale = Math.min(1, 24 / preferred, crossScale);
-    const scale = Math.min(crossScale, fixedEntries ? available / fixedSpan : 1, Math.max(minimumScale, Math.min(1, available / natural)));
+    const scale = crossScale;
     const thickness = freeThickness ? Math.min(crossAvailable - gap, freeThickness * scale)
                                     : (preferred + 2 * crossPadding) * scale;
     return { scale: scale, base: preferred * scale, restingLength: resting * scale,
@@ -44,4 +40,65 @@ function metrics(count, preferred, zoom, available, crossAvailable, gap, iconSpa
 }
 function scrollPosition(position, delta, content, viewport) {
     return Math.max(0, Math.min(Math.max(0, content - viewport), position + delta));
+}
+
+// Pack the visible blocks in model order. Fixed modules take their natural
+// width. A small application block yields its unused share to the larger one.
+function arrange(items, length, padding, spacing, zoneGap, extended, alignment) {
+    const groups = [];
+    const positions = [];
+    const apps = {};
+    let current;
+    for (const item of items) {
+        if (!current || current.id !== item.block || current.zone !== item.zone) {
+            current = {id: item.block, zone: item.zone, natural: 0, count: 0};
+            groups.push(current);
+            if (item.block === "#pinned" || item.block === "org.sarbalabs.unpinned")
+                apps[item.block] = current;
+        }
+        if (current.count++) current.natural += spacing;
+        if (item.row >= 0) positions[item.row] = {group: current, offset: current.natural};
+        current.natural += item.width;
+    }
+    let remaining = length - 2 * padding;
+    for (let i = 0; i < groups.length; ++i) {
+        const g = groups[i];
+        g.gap = i ? (extended && g.zone !== groups[i-1].zone ? zoneGap : spacing) : 0;
+        remaining -= g.gap;
+        if (apps[g.id] !== g) remaining -= g.natural;
+        g.width = g.natural;
+    }
+    const flexible = Object.values(apps).sort((a, b) => a.natural - b.natural);
+    for (let i = 0; i < flexible.length; ++i) {
+        const g = flexible[i];
+        g.width = Math.min(g.natural, Math.max(0, remaining) / (flexible.length - i));
+        remaining -= g.width;
+    }
+    const zones = [0, 1, 2].map(() => ({width: 0, start: 0, count: 0}));
+    let occupied = 0;
+    for (const g of groups) {
+        const z = zones[g.zone + 1];
+        if (z.count++) z.width += spacing;
+        g.offset = z.width;
+        z.width += g.width;
+        occupied += g.gap + g.width;
+    }
+    let left = padding + (extended ? 0 : Math.max(0, length - 2 * padding - occupied) * alignment);
+    const right = length - padding;
+    const centerStart = extended && zones[0].count ? padding + zones[0].width + zoneGap : padding;
+    const centerEnd = extended && zones[2].count ? right - zones[2].width - zoneGap : right;
+    for (const g of groups) {
+        const z = zones[g.zone + 1];
+        if (extended) {
+            z.start = g.zone < 0 ? padding : g.zone > 0 ? right - z.width
+                : Math.max(centerStart, Math.min(centerEnd - z.width, (length - z.width) / 2));
+            g.x = z.start + g.offset;
+        } else {
+            left += g.gap;
+            g.x = left;
+            z.start = left - g.offset;
+            left += g.width;
+        }
+    }
+    return {positions, apps, zones, centerStart, centerEnd};
 }
