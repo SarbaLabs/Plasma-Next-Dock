@@ -174,33 +174,22 @@ PATH modification or global desktop configuration change. A nonstandard prefix
 outside XDG application search directories still requires normal XDG discovery.
 Source: [GLib desktop app info loading](https://github.com/GNOME/glib/blob/main/gio/gdesktopappinfo.c).
 
-## Adaptive task sizing
+## Application overflow
 
-`AdaptiveLayout.js` derives effective dimensions solely from task count, preferred
-icon size, zoom, selected output dimensions and edge gap. The width budget is the
-resting row (count * preferred size + gaps + end padding) plus at most two full
-zoom equivalents for the local squared falloff. It is scaled when exceeding the
-output axis minus 16 logical pixels. Hover/animated Row width never feeds back
-into the base-size decision, preventing oscillation.
+Task count determines the dock's occupied length. Icon size, capsule thickness
+and spacing retain their configured values as more windows open. Cross-axis
+fitting still protects against impossible settings on a very small output.
 
-Each delegate reports changes of its animated zoom weight to a shared total and
-subtracts its contribution on destruction. If animation tails overlap enough to
-exceed two equivalents, only their zoom increments are proportionally capped.
-Normal local magnification remains below that limit. This requires no scan or
-polling and preserves the existing 90 ms per-icon animation. The base scale does
-not depend on the aggregate; shrinking is solely count/settings/output driven.
+The layout measures blocks in model order including the current hover zoom and
+insertion gap. It allocates fixed modules and separators first. Pinned and
+unpinned applications share the remaining length. A block that fits receives
+its natural width, leaving the balance for the other. When both overflow, each
+gets half of the available space. Extended docks anchor the resulting zones at
+the start, center and end. Compact docks pack them together.
 
-The scale normally stops at 24 logical pixels per icon. Cross-axis fitting can
-override that floor on pathological tiny outputs, and clamps an impossible edge
-gap. Icon spacing, end padding and capsule thickness scale together; the saved
-radius and edge gap retain their normal meanings. Preferred settings are read-only
-inputs. Magnification animates its factor rather than absolute pixels, so count
-or output changes immediately respect the new bounds without stale larger icons.
-
-Overflow at the floor uses the existing Flickable content, with wheel/trackpad
-input and clamped offsets on content/output changes. Left dragging belongs only
-to native task reorder, avoiding competing Flickable grabs. Input remains clipped to the drawing surface and dodge
-continues to follow the capsule only. No timers or compositor changes are added.
+Each application block has its own Flickable with a clamped offset. Keyboard
+navigation reveals the selected icon in its block. During external drag and
+drop the edge-scroll timer targets the overflowing block under the pointer.
 
 Wheel input is received by unrotated root-level handlers rather than the
 Flickable's content. Explicit Mouse|TouchPad acceptance also enables synthesized

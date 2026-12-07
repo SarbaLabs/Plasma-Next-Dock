@@ -111,17 +111,10 @@ TestCase {
     function test_limitsAndMonotonicity() {
         for (const preferred of [24, 40, 96]) {
             for (const zoom of [1, 1.5, 2.5]) {
-                let previous = preferred;
                 for (let count = 0; count <= 100; ++count) {
                     const m = Adaptive.metrics(count, preferred, zoom, 984, 700, 8);
-                    verify(m.base <= previous + 0.00001);
-                    verify(m.base >= 24 && m.base <= preferred);
+                    compare(m.base, preferred);
                     verify(m.length <= 984 && m.depth <= 700);
-                    if (m.base > 24) {
-                        // Resting strip plus the bounded local zoom budget fits.
-                        verify(count * m.base + Math.min(count, 2) * m.base * (zoom - 1) + Math.max(0, count - 1) * 10 * m.scale + 24 * m.scale <= m.length + 0.001);
-                    }
-                    previous = m.base;
                 }
             }
         }
@@ -143,8 +136,7 @@ TestCase {
                     for (const thickness of [0, 16, 64]) {
                         const m = Adaptive.metrics(22, 40, 1.5, 984, 700, 8, gap, ends, thickness);
                         verify(m.length <= 984 && m.depth <= 700);
-                        if (m.base > 24)
-                            verify(22 * m.base + 2 * m.base * 0.5 + (21 * gap + 2 * ends) * m.scale <= m.length + 0.001);
+                        compare(m.base, 40);
                     }
                 }
             }
@@ -252,7 +244,7 @@ TestCase {
     function test_splitExtendedDock() {
         const root = dock.item;
         const tasks = findChild(root, "taskSourceLoader").item.tasks;
-        const viewport = findChild(root, "taskViewport");
+        const viewport = findChild(root, "pinnedViewport");
         const original = tasks.count;
         const changes = {extendDock: true, dockAlignment: 1, alignmentMargin: 16, zoom: 1};
         const saved = {};
@@ -321,7 +313,7 @@ TestCase {
     function test_pinAcrossZones(data) {
         const root = dock.item;
         const tasks = findChild(root, "taskSourceLoader").item.tasks;
-        const view = findChild(root, "taskViewport");
+        const view = findChild(root, "centerZone");
         const changes = {extendDock: true, dockAlignment: data.alignment, zoom: 1, edge: 0};
         const saved = {};
         for (const key of Object.keys(changes)) saved[key] = dockOptions[key];
@@ -363,7 +355,7 @@ TestCase {
     function test_synthesizedWheel() {
         tryCompare(dock, "status", Loader.Ready);
         const tasks = findChild(dock.item, "taskSourceLoader").item.tasks;
-        const viewport = findChild(dock.item, "taskViewport");
+        const viewport = findChild(dock.item, "pinnedViewport");
         const original = tasks.count;
         try {
             for (let i = original; i < 100; ++i)
@@ -389,7 +381,7 @@ TestCase {
     function test_wheelAcrossEdgesAndScrollOffsets() {
         tryCompare(dock, "status", Loader.Ready);
         const tasks = findChild(dock.item, "taskSourceLoader").item.tasks;
-        const viewport = findChild(dock.item, "taskViewport");
+        const viewport = findChild(dock.item, "pinnedViewport");
         const original = tasks.count;
         try {
             for (let i = original; i < 100; ++i)
@@ -413,17 +405,58 @@ TestCase {
             testEnvironment.setEdge(0);
         }
     }
-    function test_liveCountShrinkAndRecovery() {
+    function test_independentApplicationScroll() {
+        const root = dock.item;
+        const tasks = findChild(root, "taskSourceLoader").item.tasks;
+        const pins = findChild(root, "pinnedViewport");
+        const windows = findChild(root, "unpinnedViewport");
+        const original = tasks.count;
+        const saved = {extendDock: dockOptions.extendDock, zoom: dockOptions.zoom, edge: dockOptions.edge};
+        try {
+            for (const extended of [false, true]) {
+                testEnvironment.behaviorOptions({extendDock: extended, zoom: 1, edge: 0});
+                for (let i = 0; i < 45; ++i)
+                    tasks.append({dockBlock: "org.sarbalabs.unpinned", dockZone: 1});
+                tasks.append({dockBlock: "org.sarbalabs.trash", dockZone: 1});
+                tryVerify(() => windows.overflow && !pins.overflow);
+                for (let i = 0; i < 45; ++i) tasks.insert(0, {dockBlock: "#pinned", dockZone: 0});
+                tryVerify(() => pins.overflow && windows.overflow);
+                const trash = findChild(root, "task" + (tasks.count - 1));
+                for (let edge = 0; edge < 4; ++edge) {
+                    testEnvironment.setEdge(edge);
+                    const fixed = trash.mapToItem(root, 0, 0);
+                    pins.contentX = windows.contentX = 0;
+                    for (const pane of [pins, windows]) {
+                        const point = pane.mapToItem(root, pane.width / 2, pane.height / 2);
+                        testEnvironment.wheel(root, point, Qt.point(0, -120), true, false);
+                        compare(pane.contentX, 60);
+                        compare(windows.contentX, pane === pins ? 0 : 60);
+                        compare(pins.contentX, 60);
+                        compare(trash.mapToItem(root, 0, 0), fixed);
+                    }
+                }
+                tasks.remove(original + 45, 45);
+                tryVerify(() => pins.overflow && !windows.overflow);
+                tasks.remove(tasks.count - 1, 1);
+                tasks.remove(0, 45);
+                tryCompare(pins, "contentX", 0);
+            }
+        } finally {
+            while (tasks.count > original) tasks.remove(tasks.count - 1);
+            testEnvironment.behaviorOptions(saved);
+        }
+    }
+    function test_liveCountOverflowAndRecovery() {
         tryCompare(dock, "status", Loader.Ready);
         const source = findChild(dock.item, "taskSourceLoader");
         const tasks = source.item.tasks;
-        const viewport = findChild(dock.item, "taskViewport");
+        const viewport = findChild(dock.item, "pinnedViewport");
         const original = tasks.count;
         tryCompare(dock.item, "base", 40);
         for (let i = original; i < 22; ++i)
             tasks.append({decoration: "folder", display: "Extra", IsWindow: false, IsActive: false});
-        tryVerify(() => dock.item.base < 40 && dock.item.base > 24);
-        verify(dock.item.barThickness < 60);
+        tryCompare(dock.item, "base", 40);
+        compare(dock.item.barThickness, 60);
         const first = findChild(dock.item, "task0");
         dock.item.hovering = true;
         dock.item.pointerIndex = 0;
@@ -437,7 +470,7 @@ TestCase {
         verify(dock.item.animatedWeight * dock.item.zoomBudgetScale <= 2.001);
         for (let i = tasks.count; i < 80; ++i)
             tasks.append({decoration: "folder", display: "Overflow", IsWindow: false, IsActive: false});
-        tryCompare(dock.item, "base", 24);
+        tryCompare(dock.item, "base", 40);
         tryVerify(() => viewport.contentWidth > viewport.width);
         mouseWheel(viewport, viewport.width / 2, viewport.height / 2, 0, -120);
         tryVerify(() => viewport.contentX > 0);

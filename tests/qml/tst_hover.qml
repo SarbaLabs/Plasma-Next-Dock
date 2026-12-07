@@ -74,7 +74,7 @@ TestCase {
         tryCompare(dock, "status", Loader.Ready);
         const panel = dock.item;
         const first = findChild(panel, "task0");
-        const row = first.parent.parent;
+        const pane = findChild(panel, "pinnedViewport");
         try {
             for (let edge = 0; edge < 4; ++edge) {
                 const span = edge < 2 ? outputSize.width : outputSize.height;
@@ -83,7 +83,7 @@ TestCase {
                     compare(panel.barStart, 27);
                     compare(panel.barLength, span - 54);
                     compare(edge < 2 ? panel.width : panel.height, span);
-                    tryVerify(() => Math.abs(row.x - (panel.length - row.width - 2 * panel.endPadding) / 2) < 1);
+                    tryVerify(() => Math.abs(pane.x - (panel.length - pane.width) / 2) < 1);
                 }
             }
             testEnvironment.behaviorOptions({edge: 0, dockAlignment: 0, alignmentMargin: 0});

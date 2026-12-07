@@ -24,7 +24,7 @@ Use the visibility button to disable a module in place or enable it again. Pinne
 
 Hover over a running application to see window previews. When dragging a document over a group, pause to open the previews, then hover over the window you want to bring forward. Move into that window to continue the drop. Dropping directly on the application icon opens the document with that application.
 
-When the dock is full, scroll with the wheel or touchpad. During a drag, hold the item near either end to scroll without releasing it. [File and launcher drops](external-drops.md) · [Window previews](window-previews.md)
+When an application block fills up, use the wheel or touchpad over that block. Pinned and unpinned applications scroll independently at the configured icon size. Other modules stay in place. During an external drag, hold the item near either end of the overflowing block to scroll it. [File and launcher drops](external-drops.md) · [Window previews](window-previews.md)
 
 ## Use the keyboard
 

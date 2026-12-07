@@ -1574,3 +1574,8 @@ pin also removes the separator row, so it occupies no layout space.
 On all four screen edges, the extended-layout test checks the hit area used
 by Trash at three scroll positions. The center slot is fully visible, partly
 clipped, then completely hidden. The fixed side slot remains reachable.
+
+The application overflow regression fills the unpinned block, then both blocks,
+then only the pinned block. In compact and extended layouts, the wheel moves
+only the block under the pointer. It checks the fixed Trash position on all
+four edges and offset recovery after removing the extra rows.
