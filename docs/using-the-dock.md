@@ -10,7 +10,9 @@ Use the dock selector and **Add dock** to create another profile. Each profile h
 
 ## Arrange and use modules
 
-Open **Modules** and drag a module between the three columns. The top entry of each active column appears at the outer end of that side of the dock. Modules with settings have their own configuration button.
+Open **Modules** to arrange three zones: **Left / Top**, **Center** and **Right / Bottom**. Drag items within or between zones. Read the list from top to bottom to get the physical order along the dock, including in the last zone. Compact docks keep the three zones together. Extended docks place them at the two ends and in the center.
+
+Use the visibility button to disable a module in place or enable it again. Pinned applications can move as a block and are always enabled. Use **Add separator** in any zone, drag it into position and use its delete button to remove it. The dock shows a separator only while its own zone has visible entries on both sides. It keeps its place in the editor when hidden.
 
 - **Applications menu.** Browse categories and subfolders, search, or keep frequently used applications in Favorites. Drag favorites to reorder them or drag an application onto the dock to pin it.
 - **Unpinned applications.** Show running applications that have no launcher on this dock. Configure sorting from the module’s context menu. Drag one of its applications into the pinned area to keep it.

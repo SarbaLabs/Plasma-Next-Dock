@@ -15,9 +15,9 @@ Plasma Next Dock is a standalone, customizable dock for launching applications a
 
 ## Modules
 
-Pinned applications form the core of each dock. In **Configure Plasma Next Dock → Modules**, drag a module to either side of the launchers or into **Disabled**. The dock includes an applications menu, running unpinned applications, folder shortcuts, Trash and removable media. For example, put the applications menu on the left and keep folders and Trash within reach on the right.
+Pinned applications form the core of each dock. In **Configure Plasma Next Dock → Modules**, arrange modules, pinned launchers and separators in three zones. Each module has its own visibility button. The dock includes an applications menu, running unpinned applications, folder shortcuts, Trash and removable media. For example, put the applications menu on the left and keep folders and Trash within reach on the right.
 
-![Module editor with Applications menu on the left, USB storage disabled, and Unpinned applications, Folders and Trash on the right](docs/images/module-layout.png)
+![Module settings with three stacked placement zones](docs/images/module-layout.png)
 
 You can write your own module in QML. Start with the working counter example, change the icon or action, then install it for your user and restart the dock. [Module authoring guide](docs/modules.md) · [Example module](examples/modules/org.example.counter)
 

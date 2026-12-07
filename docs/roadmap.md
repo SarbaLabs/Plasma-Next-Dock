@@ -25,6 +25,8 @@ The repository became public on the same day. Anonymous access was verified. Git
 
 ## Maintenance after 1.00.00
 
+- Arrange modules, pinned applications and explicit separators in three ordered zones. Compact docks keep the zones together and extended docks distribute them along the edge. Separators appear between populated blocks within each zone. A scrolling Trash target accepts drops only within the visible portion of its slot.
+
 - Expand the USB storage module to removable media, including USB disk bridges and optical discs. Existing module placements retain their identifier.
 
 - Fix module context menus closing after a tooltip was shown. See the [regression checks](testing.md#module-context-menus-after-a-tooltip).

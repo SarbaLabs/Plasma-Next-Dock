@@ -19,7 +19,7 @@ public:
     ~TaskRows() override;
     QAbstractItemModel *taskModel() const { return m_tasks; }
     void setTaskModel(QAbstractItemModel *model);
-    void setLeadingModules(const QStringList &modules);
+    void setLayout(const QVariantMap &zones);
     Q_INVOKABLE int nativeRow(int row) const;
     Q_INVOKABLE QVariantMap settingsForRow(int row) const;
     Q_INVOKABLE int visualRow(int nativeRow) const;
@@ -38,14 +38,17 @@ private:
     void applyEntries();
     QString keyFor(const QModelIndex &source) const;
     int zone(const QModelIndex &source) const;
-    void queueBoundaries();
+    void queueLayoutRoles();
     ModuleManager *m_modules;
     QStandardItemModel m_generic;
     QConcatenateTablesProxyModel m_join;
     QPointer<QAbstractItemModel> m_tasks;
-    QStringList m_leading;
+    QString block(const QModelIndex &source) const;
+    QStringList m_blocks{"#pinned"};
+    QStringList m_separators;
+    QHash<QString, int> m_zones;
     QHash<QString, QString> m_owners;
-    bool m_boundariesPending = false;
+    bool m_layoutRolesPending = false;
     QList<QMetaObject::Connection> m_connections;
     QHash<QPersistentModelIndex, QString> m_ids;
     QHash<QString, int> m_order;
@@ -54,5 +57,6 @@ private:
     QVariantList m_desktops;
     QVariantMap m_activities;
     quint64 m_serial = 0;
+    bool m_hasPins = false;
     bool m_pending = false;
 };

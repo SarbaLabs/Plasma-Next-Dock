@@ -7,8 +7,9 @@
 static constexpr int nativeRowRole = Qt::UserRole + 65536;
 
 static constexpr int moduleEntryRole = nativeRowRole + 1;
-static constexpr int boundaryRole = nativeRowRole + 2;
+static constexpr int separatorRole = nativeRowRole + 2;
 static constexpr int zoneRole = nativeRowRole + 3;
+static constexpr int blockRole = nativeRowRole + 4;
 
 static QString entryKey(const QVariantMap &entry)
 {
@@ -23,9 +24,9 @@ TaskRows::TaskRows(ModuleManager *modules) : m_modules(modules)
     connect(this, &TaskRows::activitiesChanged, this, &TaskRows::queueRefresh);
     m_generic.setColumnCount(1);
     m_join.addSourceModel(&m_generic);
-    connect(this, &QAbstractItemModel::rowsInserted, this, &TaskRows::queueBoundaries);
-    connect(this, &QAbstractItemModel::rowsRemoved, this, &TaskRows::queueBoundaries);
-    connect(this, &QAbstractItemModel::layoutChanged, this, &TaskRows::queueBoundaries);
+    connect(this, &QAbstractItemModel::rowsInserted, this, &TaskRows::queueLayoutRoles);
+    connect(this, &QAbstractItemModel::rowsRemoved, this, &TaskRows::queueLayoutRoles);
+    connect(this, &QAbstractItemModel::layoutChanged, this, &TaskRows::queueLayoutRoles);
     sort(0);
 }
 
@@ -87,9 +88,10 @@ void TaskRows::refresh()
     m_pending = false;
     QHash<QPersistentModelIndex, QString> ids;
     QVariantList candidates;
+    bool hasPins = false;
     for (int row = 0; m_tasks && row < m_tasks->rowCount(); ++row) {
         const auto index = m_tasks->index(row, 0);
-        if (pinned(index)) continue;
+        if (pinned(index)) { hasPins = true; continue; }
         auto id = m_ids.value(index);
         if (id.isEmpty()) id = QString::number(++m_serial);
         ids.insert(index, id);
@@ -114,8 +116,11 @@ void TaskRows::refresh()
             {"title", title}, {"desktop", role("IsOnAllVirtualDesktops").toBool() ? -1 : desktop},
             {"activity", activities.join(", ")}, {"lastActivated", activated.isValid() ? activated.toMSecsSinceEpoch() : 0}});
     }
+    const bool membershipChanged = m_hasPins != hasPins || m_ids != ids;
+    m_hasPins = hasPins;
     m_ids.swap(ids);
     m_modules->setTaskCandidates(candidates);
+    if (membershipChanged && !m_separators.isEmpty()) applyEntries();
     // Source rows may have shifted without changing the module entry order.
     if (rowCount()) Q_EMIT dataChanged(index(0, 0), index(rowCount()-1, 0), {nativeRowRole});
 }
@@ -133,6 +138,28 @@ void TaskRows::applyEntries()
         owners.insert(key, entry.value("moduleId").toString());
         if (entry.value("taskRef").toString().isEmpty()) generic.append(entry);
     }
+    // Bound each zone by its first and last populated block. Only actual task
+    // references count; a configured but empty provider leaves no space.
+    QSet<QString> populated;
+    for (const auto &entry : std::as_const(generic)) populated.insert(entry.value("moduleId").toString());
+    for (const auto &ref : std::as_const(m_ids)) populated.insert(owners.value(ref));
+    if (m_hasPins) populated.insert(QStringLiteral("#pinned"));
+    QHash<int, int> first, last;
+    for (int i = 0; i < m_blocks.size(); ++i) {
+        const auto &id = m_blocks.at(i);
+        if (!populated.contains(id)) continue;
+        const int zone = m_zones.value(id);
+        if (!first.contains(zone)) first.insert(zone, i);
+        last.insert(zone, i);
+    }
+    for (const auto &id : std::as_const(m_separators)) {
+        const int pos = m_blocks.indexOf(id);
+        const int zone = m_zones.value(id);
+        if (pos <= first.value(zone, pos) || pos >= last.value(zone, pos)) continue;
+        QVariantMap entry{{"moduleId", id}, {"id", id}, {"separator", true}};
+        generic.append(entry);
+        owners.insert(entryKey(entry), id);
+    }
     const bool reordered = order != m_order || owners != m_owners;
     m_order.swap(order);
     m_owners.swap(owners);
@@ -146,15 +173,29 @@ void TaskRows::applyEntries()
             m_generic.appendRow(item);
         } else m_generic.setData(m_generic.index(i, 0), generic[i], moduleEntryRole);
     }
-    if (reordered) { invalidate(); queueBoundaries(); }
+    if (reordered) { invalidate(); queueLayoutRoles(); }
 }
 
-void TaskRows::setLeadingModules(const QStringList &modules)
+void TaskRows::setLayout(const QVariantMap &zones)
 {
-    if (m_leading == modules) return;
-    m_leading = modules;
+    QStringList blocks, separators;
+    QHash<QString, int> positions;
+    int zone = -1;
+    for (const auto key : {"left", "center", "right"}) {
+        for (const auto &id : zones.value(key).toStringList()) {
+            blocks.append(id);
+            positions.insert(id, zone);
+            if (id.startsWith("#separator-")) separators.append(id);
+        }
+        ++zone;
+    }
+    if (blocks == m_blocks && positions == m_zones) return;
+    m_blocks = blocks;
+    m_zones = positions;
+    m_separators = separators;
+    applyEntries();
     invalidate();
-    queueBoundaries();
+    queueLayoutRoles();
 }
 
 QString TaskRows::keyFor(const QModelIndex &source) const
@@ -162,10 +203,16 @@ QString TaskRows::keyFor(const QModelIndex &source) const
     return source.model() == &m_generic ? entryKey(source.data(moduleEntryRole).toMap()) : m_ids.value(source);
 }
 
+QString TaskRows::block(const QModelIndex &source) const
+{
+    if (source.model() != &m_generic && pinned(source)) return QStringLiteral("#pinned");
+    return m_owners.value(keyFor(source));
+}
+
 int TaskRows::zone(const QModelIndex &source) const
 {
-    if (source.model() != &m_generic && pinned(source)) return 0;
-    return m_leading.contains(m_owners.value(keyFor(source))) ? -1 : 1;
+    const auto id = block(source);
+    return m_zones.value(id, id == QLatin1String("#pinned") ? 0 : 1);
 }
 
 bool TaskRows::filterAcceptsRow(int row, const QModelIndex &parent) const
@@ -180,7 +227,12 @@ bool TaskRows::lessThan(const QModelIndex &left, const QModelIndex &right) const
     const auto a = m_join.mapToSource(left), b = m_join.mapToSource(right);
     const int az = zone(a), bz = zone(b);
     if (az != bz) return az < bz;
-    if (az == 0) return a.row() < b.row();
+    const auto ab = block(a), bb = block(b);
+    if (ab != bb) {
+        const auto ai = m_blocks.indexOf(ab), bi = m_blocks.indexOf(bb);
+        if (ai != bi) return ai < bi;
+    }
+    if (ab == QLatin1String("#pinned")) return a.row() < b.row();
     return m_order.value(keyFor(a)) < m_order.value(keyFor(b));
 }
 
@@ -193,8 +245,8 @@ int TaskRows::nativeRow(int row) const
 QVariantMap TaskRows::settingsForRow(int row) const
 {
     const auto source = m_join.mapToSource(mapToSource(index(row, 0)));
-    if (!source.isValid() || zone(source) == 0) return {};
-    return m_modules->metadata(m_owners.value(keyFor(source)));
+    if (!source.isValid()) return {};
+    return m_modules->metadata(block(source));
 }
 
 int TaskRows::visualRow(int nativeRow) const
@@ -207,18 +259,19 @@ QHash<int, QByteArray> TaskRows::roleNames() const
     auto roles = m_tasks ? m_tasks->roleNames() : QAbstractItemModel::roleNames();
     roles.insert(nativeRowRole, "nativeTaskRow");
     roles.insert(moduleEntryRole, "moduleEntry");
+    roles.insert(blockRole, "dockBlock");
     roles.insert(zoneRole, "dockZone");
-    roles.insert(boundaryRole, "separatorAfter");
+    roles.insert(separatorRole, "isSeparator");
     return roles;
 }
 
-void TaskRows::queueBoundaries()
+void TaskRows::queueLayoutRoles()
 {
-    if (m_boundariesPending) return;
-    m_boundariesPending = true;
+    if (m_layoutRolesPending) return;
+    m_layoutRolesPending = true;
     QMetaObject::invokeMethod(this, [this] {
-        m_boundariesPending = false;
-        if (rowCount()) Q_EMIT dataChanged(index(0, 0), index(rowCount()-1, 0), {boundaryRole, nativeRowRole, zoneRole});
+        m_layoutRolesPending = false;
+        if (rowCount()) Q_EMIT dataChanged(index(0, 0), index(rowCount()-1, 0), {separatorRole, nativeRowRole, zoneRole, blockRole});
     }, Qt::QueuedConnection);
 }
 
@@ -226,13 +279,10 @@ QVariant TaskRows::data(const QModelIndex &idx, int role) const
 {
     if (!idx.isValid()) return {};
     const auto source = m_join.mapToSource(mapToSource(idx));
+    if (role == blockRole) return block(source);
     if (role == zoneRole) return zone(source);
     if (role == nativeRowRole) return source.model() == m_tasks ? source.row() : -1;
-    if (role == boundaryRole) {
-        if (idx.row()+1 >= rowCount()) return false;
-        const auto next = m_join.mapToSource(mapToSource(index(idx.row()+1, 0)));
-        return (zone(source) == 0) != (zone(next) == 0);
-    }
+    if (role == separatorRole) return source.model() == &m_generic && source.data(moduleEntryRole).toMap().value("separator").toBool();
     if (source.model() == &m_generic) {
         const auto entry = source.data(moduleEntryRole).toMap();
         if (role == moduleEntryRole) return entry;

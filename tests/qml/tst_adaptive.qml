@@ -254,7 +254,7 @@ TestCase {
         const tasks = findChild(root, "taskSourceLoader").item.tasks;
         const viewport = findChild(root, "taskViewport");
         const original = tasks.count;
-        const changes = {extendDock: true, splitExtendedDock: true, dockAlignment: 1, alignmentMargin: 16, zoom: 1};
+        const changes = {extendDock: true, dockAlignment: 1, alignmentMargin: 16, zoom: 1};
         const saved = {};
         for (const key of Object.keys(changes)) saved[key] = dockOptions[key];
         try {
@@ -266,7 +266,7 @@ TestCase {
             const first = findChild(root, "task0");
             const center = findChild(root, "task2");
             const last = findChild(root, "task" + (original - 1));
-            const divider = findChild(root, "zoneSeparator0");
+            verify(!findChild(root, "zoneSeparator0"));
             for (let edge = 0; edge < 4; ++edge) {
                 testEnvironment.setEdge(edge);
                 const axis = item => {
@@ -277,29 +277,29 @@ TestCase {
                 tryVerify(() => Math.abs(axis(center) - length / 2) < 1);
                 verify(Math.abs(axis(first) - (16 + root.endPadding + root.base / 2)) < 1);
                 verify(Math.abs(length - axis(last) - axis(first)) < 1);
-                verify(!divider.visible);
                 const leftModule = axis(first), rightModule = axis(last);
                 for (const align of [0, 2, 1]) {
                     testEnvironment.behaviorOptions({dockAlignment: align});
-                    const firstPin = findChild(root, "task1");
-                    const lastPin = findChild(root, "task3");
-                    if (align === 1) tryVerify(() => Math.abs(axis(center) - length / 2) < 1);
-                    else {
-                        const pin = align === 0 ? firstPin : lastPin;
-                        const boundary = viewport.mapToItem(root, align === 0 ? 0 : viewport.width, viewport.height / 2);
-                        const expected = (root.vertical ? boundary.y : boundary.x) + (align === 0 ? 1 : -1) * pin.width / 2;
-                        tryVerify(() => Math.abs(axis(pin) - expected) < 1);
-                    }
+                    tryVerify(() => Math.abs(axis(center) - length / 2) < 1);
                     compare(axis(first), leftModule);
                     compare(axis(last), rightModule);
-                    compare(divider.visible, align === 0);
-                    compare(findChild(root, "zoneSeparator1").visible, align === 2);
                 }
 
                 for (let i = 0; i < 50; ++i)
                     tasks.insert(1, {decoration: "folder", display: "Pinned", dockZone: 0});
-                tryVerify(() => viewport.contentWidth > viewport.width && divider.visible);
+                tryVerify(() => viewport.contentWidth > viewport.width);
                 const left = axis(first), right = axis(last), pin = axis(center);
+                const slot = findChild(root, "task1");
+                const lane = slot.inputItem;
+                const hit = fraction => root.slotContains(slot, lane.mapToItem(root, fraction * lane.width, lane.height / 2));
+                viewport.contentX = 0;
+                verify(hit(0.5));
+                viewport.contentX = lane.width / 2;
+                verify(!hit(0.25));
+                verify(hit(0.75));
+                viewport.contentX = lane.width + 1;
+                verify(!hit(0.95));
+                verify(root.slotContains(first, first.inputItem.mapToItem(root, first.inputItem.width / 2, first.inputItem.height / 2)));
                 viewport.contentX = 50;
                 compare(axis(first), left);
                 compare(axis(last), right);
@@ -322,7 +322,7 @@ TestCase {
         const root = dock.item;
         const tasks = findChild(root, "taskSourceLoader").item.tasks;
         const view = findChild(root, "taskViewport");
-        const changes = {extendDock: true, splitExtendedDock: true, dockAlignment: data.alignment, zoom: 1, edge: 0};
+        const changes = {extendDock: true, dockAlignment: data.alignment, zoom: 1, edge: 0};
         const saved = {};
         for (const key of Object.keys(changes)) saved[key] = dockOptions[key];
         try {

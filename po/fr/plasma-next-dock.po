@@ -1067,3 +1067,21 @@ msgstr "Haut et bas"
 
 msgid "Keep modules at the ends"
 msgstr "Placer les modules aux extrémités"
+
+msgid "Center"
+msgstr "Centre"
+
+msgid "Separator"
+msgstr "Séparateur"
+
+msgid "Remove separator"
+msgstr "Supprimer le séparateur"
+
+msgid "Add separator"
+msgstr "Ajouter un séparateur"
+
+msgid "Enable module"
+msgstr "Activer le module"
+
+msgid "Disable module"
+msgstr "Désactiver le module"
