@@ -1610,11 +1610,21 @@ the dialog and checks that changing either option preserves other module setting
 
 The compact hover regression sweeps and reverses across neighboring icons,
 including across a separator, while measuring capsule length and both distant
-icons along the dock axis. It checks horizontal and vertical layouts, a zero
-neighbor radius, entry into a fixed-size module, and return to the resting
-length. The midpoint uses the actual centers of differently sized icons.
+icons along the dock axis. It checks horizontal and vertical layouts and a
+zero neighbor radius. For all supported radii (0–8), a fractional sweep from
+the first to the last icon of a run checks total width and individual sizes.
 
-On CachyOS Wayland, the same five pointer positions on the installed dock
-formerly gave painted capsule spans of 358–364 pixels. With the change, all
-five measured 366 pixels. Moving the pointer away restored the original 336
-pixels. The profile used 26 px icons, 200% zoom and one neighbor.
+The fixed menu test crosses a separator to the first application, checks the
+partially enlarged row and returns to the same point on the resting menu in a
+single pointer move. It compares the painted capsule's length to the span of
+the first and last slots plus the configured padding during entry and exit.
+
+On the CachyOS Wayland desktop, the profile used 26 px icons, 200% zoom and
+one neighbor. Before this correction the compact capsule measured 336 px at
+rest and 366 px on the fixed applications menu, even though its icons stayed
+small.
+After the correction it measured 336 px both off the dock and on the menu,
+366 px at six successive positions across the applications (including a
+reversal), and 336 px again after moving directly back to the menu. All
+19 CTest entries and the focused Wayland hover test passed on both CachyOS
+(Qt 6.12.1) and Debian (Qt 6.8.2).

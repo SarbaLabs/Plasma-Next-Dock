@@ -282,9 +282,12 @@ the squared falloff. The existing 2.4-icon denominator is preserved at the defau
 when the pointer stops. Between icon centers the dock interpolates their
 two complete zoom profiles. Separators add distance between these centers
 without becoming targets. Icons that exchange magnification share a frame
-clock, keeping the actual slot widths in step through a reversal. The compact
-capsule reserves the largest wave its eligible icons can display and gives up
-that space when the last magnified icon returns to rest.
+clock, keeping the actual slot widths in step through a reversal. Fixed-size
+modules and separate extended zones bound each wave.
+Near a run boundary the available neighbors share the falloff within the
+configured reach. Crossing onto a fixed icon releases the wave through the
+gap. The compact capsule uses the sum of the actual animated slot widths
+on that frame, including during entry and exit.
 
 AdaptiveLayout computes a bounded sum of falloff weights for the selected radius.
 The same budget caps overlapping animation tails and reserves canvas length before

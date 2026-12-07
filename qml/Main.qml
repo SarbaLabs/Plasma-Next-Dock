@@ -291,20 +291,18 @@ Item {
     readonly property int blastRadius: dockOptions.blastRadius === undefined ? 2 : dockOptions.blastRadius
     readonly property real zoomBudget: Adaptive.zoomBudget(blastRadius)
     readonly property real zoomBudgetScale: Math.min(1, zoomBudget / Math.max(zoomBudget, animatedWeight))
-    readonly property real compactZoomPeak: {
-        if (extended || maximum <= base) return 0;
+    readonly property var hoverProfiles: {
         const revision = modelRevision;
-        const eligible = [];
+        const waveZones = [];
         for (let row = 0; row < repeater.count; ++row) {
             const slot = repeater.slotAt(row);
-            if (slot && !slot.separator) eligible.push(slot.canMagnify);
+            if (slot && !slot.separator) waveZones.push(slot.canMagnify ? (split ? slot.zone : 0) : null);
         }
-        return Adaptive.peakHoverWeight(eligible, blastRadius);
+        return Adaptive.hoverProfiles(waveZones, blastRadius);
     }
     HoverAnimation {
         id: zoomFrames
         durationMs: dockOptions.hoverDuration ?? 90
-        peakWeight: root.compactZoomPeak
     }
     property real pointerIndex: -10
     property var pointerTask: null
@@ -352,7 +350,7 @@ Item {
         NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
     }
     readonly property real occupiedLength: insertionSpace + layoutMetrics.restingLength
-        + (maximum - base) * Math.max(zoomFrames.capsuleWeight, animatedWeight * zoomBudgetScale)
+        + (maximum - base) * animatedWeight * zoomBudgetScale
     readonly property real barLength: extended ? length : Math.min(length, Math.max(1, occupiedLength))
 
     // Match the exclusive depth, but only along the aligned dock at rest.
@@ -389,10 +387,34 @@ Item {
         // nearest icon's own width made the zoom jump backwards at handoff.
         let index = -10;
         if (before && after && before !== after && (!split || before.zone === after.zone)) {
-            index = before.hoverIndex + (after.hoverIndex - before.hoverIndex) * fromBefore / (fromBefore + toAfter);
+            let t = fromBefore / (fromBefore + toAfter);
+            if (before.canMagnify !== after.canMagnify) {
+                // Keep the entire fixed icon at rest. Transfer the wave in
+                // the physical gap between its edge and the magnifying icon.
+                let left = Math.max(0, fromBefore - before.size / 2);
+                let right = Math.max(0, toAfter - after.size / 2);
+                if (!split && left > 0 && right > 0) {
+                    // The expanding row can move the fixed icon away from
+                    // the pointer. Let its resting edge still release the
+                    // wave in that gap without waiting for another event.
+                    const fixed = before.canMagnify ? after : before;
+                    const placement = axisFrame.restingLayout.positions[fixed.index];
+                    if (placement) {
+                        const start = placement.group.x + placement.offset - (fixed.scrollPane?.contentX ?? 0);
+                        const axis = axisFrame.mapFromItem(root, position).x;
+                        if (fixed === before) left = Math.max(0, Math.min(left, axis - start - base));
+                        else right = Math.max(0, Math.min(right, start - axis));
+                    }
+                }
+                t = left + right > 0 ? left / (left + right) : Number(before.canMagnify);
+            }
+            index = before.hoverIndex + (after.hoverIndex - before.hoverIndex) * t;
         } else if (pointerTask) {
             const delta = pointerTask === before ? fromBefore : -toAfter;
-            index = pointerTask.hoverIndex + delta / (pointerTask.size + taskRow.spacing);
+            const beyondEdge = Math.max(0, Math.abs(delta) - pointerTask.size / 2);
+            index = pointerTask.hoverIndex;
+            if (pointerTask.canMagnify)
+                index += Math.sign(delta) * beyondEdge / (pointerTask.size + taskRow.spacing);
         }
         pointerFraction = pointerTask ? index - pointerTask.hoverIndex : 0;
         pointerIndex = index;
@@ -559,7 +581,9 @@ Item {
         x: root.interactionBounds.x + (root.interactionBounds.width - width) / 2 + (root.vertical ? (dockOptions.edge === 2 ? -1 : 1) * (dockOptions.borderWidth ?? 1) / 2 : 0)
         y: root.interactionBounds.y + (root.interactionBounds.height - height) / 2 + (!root.vertical ? (dockOptions.edge === 1 ? -1 : 1) * (dockOptions.borderWidth ?? 1) / 2 : 0)
         rotation: root.vertical ? 90 : 0
-        readonly property var layout: {
+        readonly property var layout: measure(false)
+        readonly property var restingLayout: measure(true)
+        function measure(resting) {
             // Re-read slot identities after inserts, removals and same-count replacements.
             const revision = root.modelRevision;
             const items = [];
@@ -569,7 +593,7 @@ Item {
                     items.push({row: -1, block, zone: root.zoneOf(block), width: root.insertionSpace - taskRow.spacing});
                 }
                 const slot = row < repeater.count ? repeater.slotAt(row) : null;
-                if (slot) items.push({row, block: slot.block, zone: slot.zone, width: slot.width, separator: slot.separator, customSpace: slot.customSpace});
+                if (slot) items.push({row, block: slot.block, zone: slot.zone, width: resting && !slot.separator ? root.base : slot.width, separator: slot.separator, customSpace: slot.customSpace});
             }
             return Adaptive.arrange(items, width, root.endPadding, taskRow.spacing,
                 taskRow.spacing + 6 * root.fitScale, root.split, root.alignmentFactor);
@@ -674,7 +698,7 @@ Item {
                             }
                             readonly property bool canMagnify: !separator && moduleOptions?.dockHoverEnabled !== false
                             readonly property real factor: canMagnify && root.hovering && !root.dragging
-                                && (!root.split || slot.zone === root.pointerTask?.zone) ? Adaptive.hoverWeight(root.pointerIndex, hoverIndex, root.blastRadius) : 0
+                                && (!root.split || slot.zone === root.pointerTask?.zone) ? Adaptive.hoverWeight(root.hoverProfiles, root.pointerIndex, hoverIndex, root.blastRadius) : 0
                             function restoreZoom() {
                                 // A replacement can arrive at a different row. Reconcile
                                 // its initial size before painting, without a shrink/grow.
@@ -685,7 +709,7 @@ Item {
                             property real animatedFactor: 0
                             onFactorChanged: if (componentReady) zoomFrames.updateSlot(slot)
                             Component.onDestruction: if (zoomFrames) zoomFrames.forget(slot)
-                            onAnimatedFactorChanged: Qt.callLater(zoomFrames.syncWeight)
+                            onAnimatedFactorChanged: if (!zoomFrames.advancing) Qt.callLater(zoomFrames.syncWeight)
                             readonly property real size: root.base + (root.maximum - root.base) * animatedFactor * root.zoomBudgetScale
                             property alias menuStatus: taskStatus
                             property alias previewOwner: taskTip

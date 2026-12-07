@@ -25,7 +25,7 @@ The repository became public on the same day. Anonymous access was verified. Git
 
 ## Maintenance after 1.00.00
 
-- Compact docks keep a stable capsule length while magnification passes between icons. Neighboring icons exchange space together, including across separators.
+- Compact docks keep a stable capsule length while magnification passes between icons. Neighboring icons exchange space together, including across separators. The background follows the visible icon row and returns to its resting size over a module with magnification disabled.
 
 - Each module can disable hover magnification and lift together, or hide dock indicators independently. Removable media always show mount status. These preferences are saved separately for each dock.
 

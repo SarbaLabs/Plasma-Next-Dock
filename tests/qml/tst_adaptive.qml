@@ -126,17 +126,32 @@ TestCase {
     }
     function test_radiusBudgetAndLift() {
         for (let r = 0; r <= 8; ++r) {
-            for (let p = 0; p < 1; p += 0.05) {
-                let total = 0;
-                for (let i = -10; i <= 10; ++i) total += Adaptive.hoverWeight(p, i, r);
-                verify(total <= Adaptive.zoomBudget(r) + 0.00001);
+            for (const count of [1, 2, 5, 20]) {
+                const profiles = Adaptive.hoverProfiles(Array(count).fill(0), r);
+                let expected = 0;
+                for (let i = 0; i < count; ++i) expected += Adaptive.hoverWeight(profiles, 0, i, r);
+                verify(expected <= Adaptive.zoomBudget(r) + 0.00001);
+                for (let p = 0; p <= count - 1; p += 0.25) {
+                    let total = 0;
+                    for (let i = 0; i < count; ++i) {
+                        const w = Adaptive.hoverWeight(profiles, p, i, r);
+                        verify(w >= 0 && w <= 1);
+                        total += w;
+                    }
+                    fuzzyCompare(total, expected, 0.00001);
+                }
             }
-            compare(Adaptive.hoverWeight(0, r + 1, r), 0);
-            if (r > 0) verify(Adaptive.hoverWeight(0, r, r) > 0);
+            const zones = Adaptive.hoverProfiles([0, 0, null, 0, 1], r);
+            compare(Adaptive.hoverWeight(zones, 2, 1, r), 0);
+            compare(Adaptive.hoverWeight(zones, 1, 3, r), 0);
+            compare(Adaptive.hoverWeight(zones, 3, 4, r), 0);
+            const profiles = Adaptive.hoverProfiles(Array(23).fill(0), r);
+            compare(Adaptive.hoverWeight(profiles, 11, 11 + r + 1, r), 0);
+            if (r > 0) verify(Adaptive.hoverWeight(profiles, 11, 11 + r, r) > 0);
+            if (r === 2) fuzzyCompare(Adaptive.hoverWeight(profiles, 11, 12, r), Math.pow(1 - 1 / 2.4, 2), 0.00001);
             const m = Adaptive.metrics(40, 40, 1.5, 984, 120, 8, 10, 12, 10, r, 64);
             verify(m.depth <= 120 && m.length <= 984);
         }
-        fuzzyCompare(Adaptive.hoverWeight(0, 1, 2), Math.pow(1 - 1 / 2.4, 2), 0.00001);
     }
     function test_limitsAndMonotonicity() {
         for (const preferred of [24, 40, 96]) {
@@ -590,6 +605,7 @@ TestCase {
         dock.item.pointerIndex = 0;
         tryVerify(() => first.size > dock.item.base);
         verify(first.size <= dock.item.maximum + 0.001);
+        tryCompare(first, "animatedFactor", 1);
         // Simulate animation tails at distant icons without changing count/output.
         const next = findChild(dock.item, "task1");
         const third = findChild(dock.item, "task2");

@@ -10,6 +10,62 @@ TestCase {
     width: 1000; height: 300
     Loader { id: dock; source: "qrc:/qml/Main.qml" }
 
+    function test_fixedMenuBesideApps() {
+        const root = dock.item;
+        const tasks = findChild(root, "taskSourceLoader").item.tasks;
+        const menuId = "org.sarbalabs.appmenu";
+        const options = {edge: 0, blastRadius: 1, iconSize: 30, zoom: 2, hoverDuration: 120,
+            extendDock: false, moduleSettings: {[menuId]: {dockHoverEnabled: false}}};
+        const saved = {};
+        for (const key of Object.keys(options)) saved[key] = dockOptions[key];
+        try {
+            root.hovering = false;
+            testEnvironment.behaviorOptions(options);
+            tasks.insert(0, {dockBlock: menuId, dockZone: -1});
+            tasks.insert(1, {dockBlock: "#separator-1", dockZone: -1, isSeparator: true});
+            tryCompare(root, "layoutCount", tasks.count);
+            const menu = findChild(root, "task0"), firstApp = findChild(root, "task2");
+            const last = findChild(root, "task" + (tasks.count - 1));
+            const capsule = findChild(root, "capsuleBackground");
+            const resting = root.layoutMetrics.restingLength;
+            function checkFootprint() {
+                const rowWidth = last.mapToItem(menu, last.width, 0).x;
+                fuzzyCompare(capsule.width, rowWidth + 2 * root.endPadding, 0.02);
+            }
+            const menuEdgeAtRest = menu.mapToItem(root, menu.width - 1, menu.height / 2);
+            root.updatePointer(menuEdgeAtRest);
+            root.hovering = true;
+            wait(160);
+            fuzzyCompare(capsule.width, resting, 0.01);
+            // Cross just the gap. The partial wave must use only the space
+            // actually taken by the icons, including on the way back to rest.
+            const gap = firstApp.mapToItem(menu, 0, 0).x - menu.width;
+            root.updatePointer(menu.mapToItem(root, menu.width + gap / 2, menu.height / 2));
+            tryVerify(() => firstApp.animatedFactor > 0.1);
+            checkFootprint();
+            tryVerify(() => Math.abs(firstApp.animatedFactor - 0.5) < 0.001);
+            checkFootprint();
+            root.updatePointer(firstApp.mapToItem(root, firstApp.width / 2, firstApp.height / 2));
+            tryCompare(firstApp, "animatedFactor", 1);
+            checkFootprint();
+            const peak = capsule.width;
+            root.updatePointer(last.mapToItem(root, last.width - 1, last.height / 2));
+            tryCompare(last, "animatedFactor", 1);
+            fuzzyCompare(capsule.width, peak, 0.01);
+            checkFootprint();
+            // One pointer event back onto the resting menu must suffice,
+            // even if magnification pushed the menu away from that point.
+            root.updatePointer(menuEdgeAtRest);
+            wait(25);
+            checkFootprint();
+            tryCompare(capsule, "width", resting);
+            checkFootprint();
+        } finally {
+            root.hovering = false;
+            tasks.remove(0, 2);
+            testEnvironment.behaviorOptions(saved);
+        }
+    }
     function test_transfer_data() {
         return [{tag: "one neighbor", edge: 0, radius: 1}, {tag: "vertical", edge: 2, radius: 2},
             {tag: "nearest only", edge: 0, radius: 0}, {tag: "across a divider", edge: 0, radius: 1, divider: true}];
@@ -64,6 +120,12 @@ TestCase {
             root.pointerIndex = 7;
             wait(160);
             fuzzyCompare(root.barLength, peak, 0.15);
+            const fixed = findChild(root, "task" + (data.divider ? 9 : 8));
+            for (const fraction of [0.05, 0.5, 0.95]) {
+                root.updatePointer(fixed.mapToItem(root, fixed.width * fraction, fixed.height / 2));
+                tryVerify(() => Math.abs(root.barLength - resting) < 0.01,
+                    600, "first fixed icon must let the dock return to rest");
+            }
             root.pointerIndex = 11;
             tryCompare(root, "barLength", resting);
             root.pointerIndex = 3;
