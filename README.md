@@ -44,7 +44,7 @@ You can write your own module in QML. Start with the working counter example, ch
 
 Use a **Plasma 6 Wayland session**. The oldest tested configuration is Debian 13 with Plasma 6.3.6 and Qt 6.8.2. See the [compatibility matrix](docs/compatibility.md) for tested distributions and desktop features.
 
-Clone the repository and run the installer as your desktop user.
+Plasma Next Dock is distributed as source. The installer builds it against the Qt and KDE libraries on your system. Clone the repository and run the installer as your desktop user.
 
 ```bash
 mkdir -p ~/git

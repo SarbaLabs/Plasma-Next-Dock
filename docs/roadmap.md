@@ -1,6 +1,6 @@
 # Development status and roadmap
 
-The functional, compatibility and modular development phases are complete. The next milestone is to prepare distribution packages and publish **1.01.00**.
+The functional, compatibility and modular development phases are complete. The next milestone is the **1.01.00 source release**.
 
 | Phase | Status | Outcome |
 | --- | --- | --- |
@@ -39,8 +39,7 @@ The [post-release desktop checks](testing.md#post-release-desktop-checks) for `b
 
 ## Preparing 1.01.00
 
-1. **Prepare packages for the target distributions.** Check installation with runtime dependencies, upgrades, module loading and removal on each target.
-2. **Publish 1.01.00 on GitHub.** Attach the validated packages and summarize the changes to module layout, separators, removable media and hover performance in the release notes.
+Publish the `v1.01.00` tag and release notes on GitHub. Users can extract the source archive and run `./install.sh` on their distribution. The release notes will cover module layout, separators, removable media and hover performance, and link to the [tested desktop configurations](compatibility.md).
 
 An AUR submission is deferred.
 
