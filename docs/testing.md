@@ -1785,3 +1785,17 @@ Debian's Qt 6.8.2 bytecode compiler processed all 72 tracked QML files.
 Its formatter failed to round-trip a loop in the existing
 `AudioService.qml`. The same formatter error occurred on the reference
 source. The bytecode and runtime tests used the original source files.
+
+On Fedora KDE 45 (Plasma/KWin 6.8.1, Qt 6.11.2), the three Wayland
+replacement cases failed on `b249e7a` even though three dock restarts and
+three KCalc launches produced no bounce warnings. All three cases passed
+with the fix at `d0be12c`. The installed dock completed five restarts and
+eight KCalc open/close cycles without a bounce or invalid-context error.
+The Wayland fixture showed the icon rising and returning to rest. All 19
+CTest entries passed, all 72 tracked QML files compiled to bytecode, and
+the user and staged installations succeeded.
+
+On the first focused Wayland run, the edge-click test lost its hover
+state during a bounce. It passed on three isolated repeats and when run
+again with the other bounce tests. The cause of that single failure is
+unconfirmed.
