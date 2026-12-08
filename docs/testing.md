@@ -1628,3 +1628,19 @@ After the correction it measured 336 px both off the dock and on the menu,
 reversal), and 336 px again after moving directly back to the menu. All
 19 CTest entries and the focused Wayland hover test passed on both CachyOS
 (Qt 6.12.1) and Debian (Qt 6.8.2).
+
+### CPU cost of wide hover waves
+
+The wide-wave regression in `tst_capsulehover.qml` moves magnification between
+two of 12 icons at reach 8. It counts row layouts and animation steps and
+checks that every icon reaches its target. At 200% zoom the row receives at
+most one layout per step. At 100% zoom, 12 px of lift produces no row layouts.
+
+On the CachyOS Wayland VM (Qt 6.12.1, OpenGL), an isolated dock view used
+12 icons of 40 px, 200% zoom, reach 8 and the hover glow. A mouse move on each
+animation frame swept the row and reversed every 48 frames. Across three
+330-frame runs, the reference build at `5c4ed16` published 3,959–3,970 row
+layouts. The updated build published 330–331. In a second series without the
+layout counter, the same VM alternated the two builds three times. Median
+process CPU time between the first and last sample fell from 1.58 s to
+0.90 s (43%). The 95th-percentile frame intervals overlapped at about 24–25 ms.

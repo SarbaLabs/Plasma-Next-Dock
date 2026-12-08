@@ -66,6 +66,54 @@ TestCase {
             testEnvironment.behaviorOptions(saved);
         }
     }
+    function test_wideWaveLayoutUpdates_data() {
+        return [{tag: "magnification", zoom: 2}, {tag: "lift only", zoom: 1}];
+    }
+    function test_wideWaveLayoutUpdates(data) {
+        const root = dock.item;
+        const tasks = findChild(root, "taskSourceLoader").item.tasks;
+        const original = tasks.count;
+        const options = {blastRadius: 8, zoom: data.zoom, hoverLift: 12, hoverDuration: 120, extendDock: false};
+        const saved = {};
+        for (const key of Object.keys(options)) saved[key] = dockOptions[key];
+        try {
+            root.hovering = false;
+            testEnvironment.behaviorOptions(options);
+            while (tasks.count < 12) tasks.append({dockBlock: "#pinned", decoration: "folder"});
+            tryCompare(root, "layoutCount", 12);
+            const slot = findChild(root, "task4");
+            const axis = slot.scrollPane.parent;
+            const clock = findChild(root, "hoverAnimation");
+            root.pointerIndex = 4;
+            root.hovering = true;
+            tryCompare(clock, "running", false);
+            compare(slot.animatedFactor, 1);
+            let frames = 0, layouts = 0;
+            const countFrame = () => ++frames;
+            const countLayout = () => ++layouts;
+            clock.triggered.connect(countFrame);
+            axis.layoutChanged.connect(countLayout);
+            try {
+                root.pointerIndex = 7;
+                tryCompare(clock, "running", false);
+                for (let row = 0; row < tasks.count; ++row) {
+                    const icon = findChild(root, "task" + row);
+                    compare(icon.animatedFactor, icon.factor);
+                }
+                verify(frames > 0);
+                if (data.zoom === 1) compare(layouts, 0);
+                else verify(layouts > 0 && layouts <= frames,
+                    layouts + " row layouts for " + frames + " animation steps");
+            } finally {
+                axis.layoutChanged.disconnect(countLayout);
+                clock.triggered.disconnect(countFrame);
+            }
+        } finally {
+            root.hovering = false;
+            tasks.remove(original, tasks.count - original);
+            testEnvironment.behaviorOptions(saved);
+        }
+    }
     function test_transfer_data() {
         return [{tag: "one neighbor", edge: 0, radius: 1}, {tag: "vertical", edge: 2, radius: 2},
             {tag: "nearest only", edge: 0, radius: 0}, {tag: "across a divider", edge: 0, radius: 1, divider: true}];

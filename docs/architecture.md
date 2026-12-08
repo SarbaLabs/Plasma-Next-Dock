@@ -287,7 +287,9 @@ modules and separate extended zones bound each wave.
 Near a run boundary the available neighbors share the falloff within the
 configured reach. Crossing onto a fixed icon releases the wave through the
 gap. The compact capsule uses the sum of the actual animated slot widths
-on that frame, including during entry and exit.
+on that frame, including during entry and exit. The animation clock publishes
+the weights of all moving or magnified slots together. The row packs this
+snapshot once per step. Lift at 100% zoom needs no rearrangement along the dock.
 
 AdaptiveLayout computes a bounded sum of falloff weights for the selected radius.
 The same budget caps overlapping animation tails and reserves canvas length before

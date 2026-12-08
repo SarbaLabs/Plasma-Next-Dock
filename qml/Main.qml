@@ -57,7 +57,7 @@ Item {
         separators = boundaries;
         separatorWidths = widths;
         gapsReplacedBySeparators = replacedGaps;
-        zoomFrames.syncWeight();
+        zoomFrames.publishWave();
     }
     property int leadingCount: 0
     property int trailingCount: 0
@@ -287,10 +287,11 @@ Item {
         draggedModuleEntry = null;
         root.refreshHover();
     }
-    readonly property alias animatedWeight: zoomFrames.animatedWeight
+    readonly property real animatedWeight: zoomFrames.wave.total
     readonly property int blastRadius: dockOptions.blastRadius === undefined ? 2 : dockOptions.blastRadius
     readonly property real zoomBudget: Adaptive.zoomBudget(blastRadius)
     readonly property real zoomBudgetScale: Math.min(1, zoomBudget / Math.max(zoomBudget, animatedWeight))
+    function magnifiedSize(factor) { return base + (maximum - base) * factor * zoomBudgetScale; }
     readonly property var hoverProfiles: {
         const revision = modelRevision;
         const waveZones = [];
@@ -302,6 +303,7 @@ Item {
     }
     HoverAnimation {
         id: zoomFrames
+        objectName: "hoverAnimation"
         durationMs: dockOptions.hoverDuration ?? 90
     }
     property real pointerIndex: -10
@@ -464,9 +466,12 @@ Item {
         target: root.Window.window
         function onVisibleChanged() { root.queueGeometry(); }
     }
+    function queueMinimizeTargets() {
+        if (!dockOptions.demo && !minimizeUpdates.running) minimizeUpdates.start();
+    }
     function queueGeometry() {
         Qt.callLater(syncGeometry);
-        if (!dockOptions.demo && !minimizeUpdates.running) minimizeUpdates.start();
+        queueMinimizeTargets();
     }
     onWidthChanged: queueGeometry()
     onHeightChanged: queueGeometry()
@@ -586,6 +591,7 @@ Item {
         function measure(resting) {
             // Re-read slot identities after inserts, removals and same-count replacements.
             const revision = root.modelRevision;
+            const weights = resting || root.maximum === root.base ? null : zoomFrames.wave.weights;
             const items = [];
             for (let row = 0; row <= repeater.count; ++row) {
                 if (row === root.insertionRow) {
@@ -593,7 +599,10 @@ Item {
                     items.push({row: -1, block, zone: root.zoneOf(block), width: root.insertionSpace - taskRow.spacing});
                 }
                 const slot = row < repeater.count ? repeater.slotAt(row) : null;
-                if (slot) items.push({row, block: slot.block, zone: slot.zone, width: resting && !slot.separator ? root.base : slot.width, separator: slot.separator, customSpace: slot.customSpace});
+                if (!slot) continue;
+                const size = slot.separator ? slot.width : weights
+                    ? root.magnifiedSize(weights.get(slot) ?? 0) : root.base;
+                items.push({row, block: slot.block, zone: slot.zone, width: size, separator: slot.separator, customSpace: slot.customSpace});
             }
             return Adaptive.arrange(items, width, root.endPadding, taskRow.spacing,
                 taskRow.spacing + 6 * root.fitScale, root.split, root.alignmentFactor);
@@ -709,8 +718,8 @@ Item {
                             property real animatedFactor: 0
                             onFactorChanged: if (componentReady) zoomFrames.updateSlot(slot)
                             Component.onDestruction: if (zoomFrames) zoomFrames.forget(slot)
-                            onAnimatedFactorChanged: if (!zoomFrames.advancing) Qt.callLater(zoomFrames.syncWeight)
-                            readonly property real size: root.base + (root.maximum - root.base) * animatedFactor * root.zoomBudgetScale
+                            onAnimatedFactorChanged: if (!zoomFrames.advancing) Qt.callLater(zoomFrames.publishWave)
+                            readonly property real size: root.magnifiedSize(animatedFactor)
                             property alias menuStatus: taskStatus
                             property alias previewOwner: taskTip
                             readonly property string windowIds: (model.WinIdList || []).join(",")
@@ -755,8 +764,6 @@ Item {
                                 opacity: 0.45
                             }
                             height: viewport.height
-                            onXChanged: root.queueGeometry()
-                            onSizeChanged: root.queueGeometry()
                             // Follow the slot along the dock, but keep the capsule's
                             // resting cross-axis geometry throughout icon magnification.
                             Item {
@@ -822,8 +829,6 @@ Item {
                                 width: slot.size
                                 height: root.iconEdge + slot.size + icon.lift + bounce.amplitude
                                 y: (dockOptions.edge === 1 || dockOptions.edge === 3) ? 0 : slot.height - height
-                                onYChanged: root.queueGeometry()
-                                onHeightChanged: root.queueGeometry()
                                 TapHandler {
                                     enabled: !overlays.audioHovered
                                     onTapped: {
@@ -861,7 +866,8 @@ Item {
                                 y: (dockOptions.edge === 1 || dockOptions.edge === 3)
                                     ? root.iconEdge + lift + bounce.offset
                                     : slot.height - height - root.iconEdge - lift - bounce.offset
-                                onYChanged: root.queueGeometry()
+                                // Bounce and lift move the minimize target inside the existing input band.
+                                onYChanged: if (slot.windowIds) root.queueMinimizeTargets()
                                 rotation: root.vertical ? -90 : 0
                                 opacity: slot.entry?.enabled === false ? 0.45 : (root.dragIndex === slot.index ? 0.65 : 1)
                                 readonly property bool active: dockOptions.iconHoverHighlight !== false && slot.taskHovered
