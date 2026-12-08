@@ -1766,3 +1766,22 @@ an invalid-context or TaskBounce exception. The full 19-entry CTest suite
 and staged user installation passed on Kubuntu and CachyOS (Qt 6.12.1).
 A live Wayland fixture on both desktops exercised native startup feedback
 through its visible rise and return to rest.
+
+On Kubuntu 26.04.1 LTS (Plasma 6.6.6, Qt 6.10.2), both KCalc launches on
+the reference dock produced the delayed-call error. Three dock restarts did
+not reproduce the earlier startup warning. On Debian 13.7 (Plasma 6.3.6,
+Qt 6.8.2), three restarts and three KCalc launches on the reference dock
+produced no bounce warnings. The focused Wayland test reproduced all three
+task replacement failures on the reference build on both systems.
+
+With `ba9d071`, each system passed all 19 CTest entries, user and staged
+installation, and the three Wayland replacement cases. Five dock service
+restarts and eight KCalc open/close cycles per system produced no bounce
+or invalid-context errors. The visual test captured the raised icon and
+verified its return to rest. Both dock profiles retained their original
+checksums.
+
+Debian's Qt 6.8.2 bytecode compiler processed all 72 tracked QML files.
+Its formatter failed to round-trip a loop in the existing
+`AudioService.qml`. The same formatter error occurred on the reference
+source. The bytecode and runtime tests used the original source files.
