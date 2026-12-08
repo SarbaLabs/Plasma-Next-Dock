@@ -1690,3 +1690,21 @@ On the first restart the installed dock logged four delayed calls to
 active. A second isolated restart and opening and closing KCalc did not
 reproduce the exception. The bounce lifecycle and launcher row replacement
 tests passed under Wayland. Its trigger remains unconfirmed.
+
+### Kubuntu 26.10
+
+On 8 December 2026, a clean checkout of `b249e7a` built on Plasma/KWin 6.7.5
+and Qt 6.11.2. All 19 CTest entries, QML parsing and a staged installation
+passed. The installed executable loaded each of the five bundled modules.
+The Wayland tests exercised wheel input on all four edges, independent
+scrolling in both application blocks, and magnification across 12 icons at
+reach 8. Captures of the French settings dialog and both dock orientations
+confirmed three separate dots at the selected 8 px diameter.
+
+Neither the initial launch nor a second start logged a bounce exception. With
+the installed dock running, opening KCalc produced a delayed QML exception in
+`TaskBounce.qml:35` when the startup animation tried to call `play()` on a task
+whose QML context had become invalid. Three more cycles each added one
+exception while KCalc was open and none on closing it. The dock stayed active
+and the isolated bounce lifecycle and row replacement tests passed. This gives
+a repeatable desktop case for the invalid-context symptom also seen on the LTS.
