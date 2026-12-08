@@ -1799,3 +1799,16 @@ On the first focused Wayland run, the edge-click test lost its hover
 state during a bounce. It passed on three isolated repeats and when run
 again with the other bounce tests. The cause of that single failure is
 unconfirmed.
+
+On openSUSE Leap 16.1 (Plasma/KWin 6.6.4, Qt 6.11.0), each of three
+KCalc launches on `b249e7a` reproduced the delayed call to
+`TaskBounce.play()`. Three dock restarts produced no bounce warnings.
+The reference build also failed all three task replacement cases under
+Wayland. With `21a241c`, all three passed. Five restarts and eight KCalc
+open/close cycles produced no bounce or invalid-context errors.
+
+The four-edge click and hover test passed on its first run and both isolated
+repeats. The visual test captured the raised icon and verified its return to
+rest. All 19 CTest entries passed, Qt compiled all 72 tracked QML files to
+bytecode, and both user and staged installations succeeded. The installed
+dock remained active with the original profile checksum.
