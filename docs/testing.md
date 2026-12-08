@@ -1728,3 +1728,22 @@ before the update and four after it produced no TaskBounce exceptions in the
 running dock's journal. Both restarts of the updated dock and the isolated
 bounce tests also passed. The Kubuntu 26.10 exception remains reproducible on
 that VM; this Fedora run did not establish a cause.
+
+### openSUSE Leap 16.1
+
+On 8 December 2026 the existing checkout advanced from `5964aa5` to
+`b249e7a` on Plasma/KWin 6.6.4 and Qt 6.11.0. The source installer passed
+all 19 CTest entries and installed to the user's prefix. All 70 tracked QML
+files in the dock, modules and tests parsed with Leap's Qt tools. A staged
+installation and individual loading of the five installed modules succeeded.
+
+In the Wayland session with Mesa llvmpipe, the four-edge separator and wheel
+tests, independent application scrolling and reach-8 magnification with 12
+icons passed. Horizontal and vertical captures showed three separate orange
+dots matching the 8 px size in the French settings dialog.
+
+The existing profile had launch bounce enabled. Two KCalc open/close cycles on
+the previous running dock and four on the updated dock produced no TaskBounce
+exceptions. Both dock restarts and the focused bounce tests also passed. The
+dock and Plasma Shell stayed active and the profile file's SHA-256 matched the
+one recorded before restarting the dock.
