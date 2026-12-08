@@ -1,6 +1,6 @@
 # Development status and roadmap
 
-The functional, compatibility and modular development phases are complete. The next milestone is the **1.01.00 source release**.
+The functional, compatibility and modular development phases are complete. Plasma Next Dock ships as source and builds against the Qt and KDE libraries on each system.
 
 | Phase | Status | Outcome |
 | --- | --- | --- |
@@ -37,9 +37,9 @@ The [post-release desktop checks](testing.md#post-release-desktop-checks) for `b
 
 - Fix module context menus closing after a tooltip was shown. See the [regression checks](testing.md#module-context-menus-after-a-tooltip).
 
-## Preparing 1.01.00
+## 1.01.00 source release
 
-Publish the `v1.01.00` tag and release notes on GitHub. Users can extract the source archive and run `./install.sh` on their distribution. The release notes will cover module layout, separators, removable media and hover performance, and link to the [tested desktop configurations](compatibility.md).
+The [1.01.00 release notes and source archives](https://github.com/SarbaLabs/Plasma-Next-Dock/releases/tag/v1.01.00) cover the updates listed above. Extract the archive and run `./install.sh` as your desktop user. The [compatibility matrix](compatibility.md) records the tested desktop configurations.
 
 An AUR submission is deferred.
 
