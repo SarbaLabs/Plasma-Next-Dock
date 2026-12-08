@@ -10,8 +10,6 @@ Use the dock selector and **Add dock** to create another profile. Each profile h
 
 ## Arrange and use modules
 
-This section describes the module editor on `main`. For the layout shipped in 1.00.00, see the [guide for that release](https://github.com/SarbaLabs/Plasma-Next-Dock/blob/v1.00.00/docs/using-the-dock.md).
-
 Open **Modules** to arrange three zones: **Left / Top**, **Center** and **Right / Bottom**. Drag items within or between zones. Read the list from top to bottom to get the physical order along the dock, including in the last zone. Compact docks keep the three zones together. Extended docks place them at the two ends and in the center.
 
 Use the effects button beside a module, or right-click its dock icon and choose **Module appearance…**. You can turn off magnification and lift together, and hide the dock indicators independently. Removable volumes keep their green (mounted) or red (unmounted) dot.

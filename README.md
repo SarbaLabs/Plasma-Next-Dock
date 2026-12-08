@@ -15,7 +15,7 @@ Plasma Next Dock is a standalone, customizable dock for launching applications a
 
 ## Modules
 
-On the `main` branch, **Configure Plasma Next Dock → Modules** lets you arrange items in three zones. For example, keep the applications menu on the left, pinned launchers in the center, and folders, Trash and removable media on the right. You can move the pinned block to any zone. If pinned or unpinned applications run out of room, scroll over that block. The icons keep their resting size and the other blocks stay in place.
+Open **Configure Plasma Next Dock → Modules** to arrange items in three zones. For example, keep the applications menu on the left, pinned launchers in the center, and folders, Trash and removable media on the right. You can move the pinned block to any zone. If pinned or unpinned applications run out of room, scroll over that block. The icons keep their resting size and the other blocks stay in place.
 
 ![The Modules editor with a separator between pinned and unpinned applications in the center zone](docs/images/module-layout.png)
 
@@ -29,17 +29,17 @@ You can write your own module in QML. Start with the working counter example, ch
 
 Use a **Plasma 6 Wayland session**. The oldest tested configuration is Debian 13 with Plasma 6.3.6 and Qt 6.8.2. See the [compatibility matrix](docs/compatibility.md) for tested distributions and desktop features.
 
-Download and extract **Source code (tar.gz)** from the [1.00.00 release](https://github.com/SarbaLabs/Plasma-Next-Dock/releases/tag/v1.00.00), then run `./install.sh` inside the extracted directory. To get the same stable sources with Git:
+Clone the repository and run the installer as your desktop user.
 
 ```bash
 mkdir -p ~/git
 cd ~/git
-git clone --branch v1.00.00 https://github.com/SarbaLabs/Plasma-Next-Dock.git
+git clone https://github.com/SarbaLabs/Plasma-Next-Dock.git
 cd Plasma-Next-Dock
 ./install.sh
 ```
 
-For the three-zone editor, customizable separators and removable-media updates shown here, build the development branch. In the clone command above, replace `--branch v1.00.00` with `--branch main`. If you already have a checkout, follow the [branch-switching instructions](docs/installation.md#build-the-development-branch).
+If you prefer an archive, download it, extract it and run `./install.sh` in the extracted directory. [Download the source archive](https://github.com/SarbaLabs/Plasma-Next-Dock/archive/refs/heads/main.tar.gz)
 
 If dependencies are missing, the installer stops and prints the command for your distribution. Run that command, then run `./install.sh` again. The script builds the dock, runs its tests and installs it under `~/.local`.
 

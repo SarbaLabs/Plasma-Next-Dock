@@ -1,6 +1,6 @@
 # Development status and roadmap
 
-The functional, compatibility and modular development phases are complete. The [first stable source release](https://github.com/SarbaLabs/Plasma-Next-Dock/releases/tag/v1.00.00) is available. The next milestone is the AUR recipe.
+The functional, compatibility and modular development phases are complete. The next milestone is to prepare distribution packages and publish **1.01.00**.
 
 | Phase | Status | Outcome |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ The functional, compatibility and modular development phases are complete. The [
 | 3. Code consolidation | Merged | Geometry, settings and task presentation reorganized while preserving existing profiles |
 | 4. Modular v1.0 | Implemented and validated | Module API 1, per-dock module placement and five official modules |
 | 5. Source distribution | Archive validated | Public repository, tested source installer, family-specific instructions and compatibility matrix |
-| 6. First release | Published | Stable tag v1.00.00 and release notes |
+| 6. First release | Published | [Stable tag v1.00.00 and release notes](https://github.com/SarbaLabs/Plasma-Next-Dock/releases/tag/v1.00.00) |
 
 ## Completed work
 
@@ -37,8 +37,11 @@ The [post-release desktop checks](testing.md#post-release-desktop-checks) for `b
 
 - Fix module context menus closing after a tooltip was shown. See the [regression checks](testing.md#module-context-menus-after-a-tooltip).
 
-## Remaining release work
+## Preparing 1.01.00
 
-**Distribute through the AUR.** Build the same stable tag with a PKGBUILD for Arch and CachyOS. Verify installation, upgrade, independent module loading and removal before publishing the recipe.
+1. **Prepare packages for the target distributions.** Check installation with runtime dependencies, upgrades, module loading and removal on each target.
+2. **Publish 1.01.00 on GitHub.** Attach the validated packages and summarize the changes to module layout, separators, removable media and hover performance in the release notes.
+
+An AUR submission is deferred.
 
 The [development history](development-history.md) includes the original PR notes and the [indicator parity checklist](development-history.md#final-version-parity-requirement).
