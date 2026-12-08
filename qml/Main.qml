@@ -748,20 +748,20 @@ Item {
                             readonly property int customSpace: separatorOptions?.space ?? 0
                             onCustomSpaceChanged: if (separator) Qt.callLater(root.syncTaskCount)
                             width: separator ? (customSpace || 6) * root.fitScale : size
-                            Rectangle {
-                                readonly property string style: slot.separatorOptions?.style ?? "bar"
-                                readonly property real diameter: Math.min(slot.width, root.base * 0.2, root.barThickness)
-                                visible: slot.separator && style !== "invisible"
-                                objectName: "moduleSeparator" + slot.index
-                                width: style === "dot" ? diameter : style === "dash" ? Math.min(slot.width, root.base * 0.35) : 1
-                                height: style === "dot" ? diameter : style === "dash" ? Math.min(2, root.barThickness)
-                                    : root.base * 0.65
-                                radius: style === "dot" ? diameter / 2 : 0
+                            Loader {
+                                active: slot.separator
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 readonly property real centerDepth: root.iconEdge + root.base / 2
                                 y: (dockOptions.edge === 1 || dockOptions.edge === 3 ? centerDepth : slot.height - centerDepth) - height / 2
-                                color: Kirigami.Theme.textColor
-                                opacity: 0.45
+                                sourceComponent: SeparatorMark {
+                                    objectName: "moduleSeparator" + slot.index
+                                    options: slot.separatorOptions ?? ({})
+                                    iconSize: dockOptions.iconSize
+                                    iconSpacing: dockOptions.iconSpacing ?? 10
+                                    fitScale: root.fitScale
+                                    capsuleThickness: root.barThickness
+                                    paletteSource: dockPalette
+                                }
                             }
                             height: viewport.height
                             // Follow the slot along the dock, but keep the capsule's

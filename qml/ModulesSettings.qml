@@ -173,7 +173,8 @@ Item {
                                         Controls.ToolTip.text: text
                                         Controls.ToolTip.visible: hovered
                                         onClicked: settingsWindow.open(stateButton.separator
-                                            ? {id: card.modelData, settingsUrl: Qt.resolvedUrl("SeparatorSettings.qml")}
+                                            ? {id: card.modelData, settingsUrl: Qt.resolvedUrl("SeparatorSettings.qml"),
+                                                settingsProperties: {profile: page.profile}}
                                             : page.catalog[card.modelData])
                                     }
                                 }

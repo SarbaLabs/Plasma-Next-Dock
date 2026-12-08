@@ -1104,6 +1104,12 @@ msgstr "Tiret"
 msgid "Dot"
 msgstr "Point"
 
+msgid "Dotted"
+msgstr "Pointillés"
+
+msgid "Diameter (px):"
+msgstr "Diamètre (px) :"
+
 msgid "Invisible"
 msgstr "Invisible"
 

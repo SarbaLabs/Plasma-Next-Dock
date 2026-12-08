@@ -1652,3 +1652,19 @@ windows. Its teardown removes every extra row even after an assertion fails.
 A timing probe on CachyOS exercised the pending-frame case at four scale
 factors (1, 1.25, 1.5 and 2). A separate deliberate failure left all the
 subsequent adaptive-layout cases passing.
+
+### Separator color and mark size
+
+The separator test in `tst_adaptive.qml` checks all five styles on every dock
+edge in Free mode. For three dots at the largest drawable diameter it checks
+the two gaps, the circle dimensions and the custom color. Changing the stroke
+width or dot diameter leaves the measured icon spacing intact. The editor
+test changes the color role, picks a fixed color and edits the diameter and
+space of one separator. The persistence test moves two separators with
+different settings and reloads the profile.
+
+All 19 CTest entries passed on CachyOS (Qt 6.12.1) and Debian 13 (Qt 6.8.2).
+On CachyOS Wayland an isolated dock with 40 px icons showed three 8 px orange
+dots across horizontal and vertical docks. The French settings dialog showed
+the same diameter and color. The four-edge separator test also passed in the
+Debian Wayland session.

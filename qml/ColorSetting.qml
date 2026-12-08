@@ -11,10 +11,16 @@ RowLayout {
     property color fixedColor: "#808080"
     property color defaultColor: Kirigami.Theme.backgroundColor
     property string role: "automatic"
+    signal roleSelected(string key)
+    signal fixedColorSelected(color value)
     Controls.ComboBox {
+        objectName: "colorRoleControl"
         model: root.paletteSource.labels
         currentIndex: Math.max(0, root.paletteSource.keys.indexOf(root.role))
-        onActivated: index => root.role = root.paletteSource.keys[index]
+        onActivated: index => {
+            root.role = root.paletteSource.keys[index];
+            root.roleSelected(root.role);
+        }
     }
     Controls.Button {
         visible: root.role === "custom"
@@ -26,5 +32,12 @@ RowLayout {
         color: root.paletteSource.resolve(root.role, root.fixedColor, root.defaultColor)
         border.width: 1; border.color: Kirigami.Theme.disabledTextColor
     }
-    Dialogs.ColorDialog { id: dialog; onAccepted: root.fixedColor = selectedColor }
+    Dialogs.ColorDialog {
+        id: dialog
+        objectName: "fixedColorDialog"
+        onAccepted: {
+            root.fixedColor = selectedColor;
+            root.fixedColorSelected(selectedColor);
+        }
+    }
 }
