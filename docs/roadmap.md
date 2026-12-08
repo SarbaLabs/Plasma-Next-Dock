@@ -25,6 +25,8 @@ The repository became public on the same day. Anonymous access was verified. Git
 
 ## Maintenance after 1.00.00
 
+The [post-release desktop checks](testing.md#post-release-desktop-checks) track source installation and Wayland regressions for these changes on the reference VMs.
+
 - Compact docks keep a stable capsule length while magnification passes between icons. Neighboring icons exchange space together, including across separators. The background follows the visible icon row and returns to its resting size over a module with magnification disabled. Wide hover waves update the row once per animation step. The [hover and overflow tests](testing.md#cpu-cost-of-wide-hover-waves) also check the icon widths when the zoom budget is reached.
 
 - Each module can disable hover magnification and lift together, or hide dock indicators independently. Removable media always show mount status. These preferences are saved separately for each dock.

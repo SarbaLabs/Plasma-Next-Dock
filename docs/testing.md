@@ -1668,3 +1668,25 @@ On CachyOS Wayland an isolated dock with 40 px icons showed three 8 px orange
 dots across horizontal and vertical docks. The French settings dialog showed
 the same diameter and color. The four-edge separator test also passed in the
 Debian Wayland session.
+
+## Post-release desktop checks
+
+### Kubuntu 26.04.1 LTS
+
+On 8 December 2026, the existing Kubuntu checkout updated from `5964aa5` to
+`b249e7a`. With Plasma/KWin 6.6.6 and Qt 6.10.2, `./install.sh` passed all
+19 CTest entries and installed the dock in the user's prefix. A separate staged
+installation succeeded. The installed dock restarted through the existing
+Plasma session service and discovered all five bundled modules.
+
+In a KWin Wayland session, the Qt Quick tests exercised the four dock edges,
+magnification at reach 8 with 12 icons and independent wheel scrolling of
+overflowing pinned and unpinned application blocks. Captures of an isolated
+dock showed three separate orange dots on the horizontal and vertical edges
+and an 8 px diameter in the French settings dialog.
+
+On the first restart the installed dock logged four delayed calls to
+`TaskBounce.qml:39` after the QML context became invalid. The service stayed
+active. A second isolated restart and opening and closing KCalc did not
+reproduce the exception. The bounce lifecycle and launcher row replacement
+tests passed under Wayland. Its trigger remains unconfirmed.
