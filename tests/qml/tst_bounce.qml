@@ -237,6 +237,35 @@ TestCase {
             mouseMove(this, 990, 790);
         }
     }
+    function test_removedTaskDropsPendingBounce_data() {
+        return [{tag: "startup"}, {tag: "suppression"}, {tag: "launch without a service ID"}];
+    }
+    function test_removedTaskDropsPendingBounce(data) {
+        const tasks = findChild(dock.item, "taskSourceLoader").item.tasks;
+        const row = tasks.count;
+        failOnWarning(/.*(invalid context|TypeError|ReferenceError).*/);
+        try {
+            tasks.append({display: "Starting", IsStartup: data.tag === "startup"});
+            const departing = findChild(dock.item, "taskBounce" + row);
+            verify(departing !== null);
+            if (data.tag === "suppression") departing.suspended = true;
+            if (data.tag === "launch without a service ID") dock.item.rememberLaunch(findChild(dock.item, "task" + row));
+            // Replace the delegate before the next turn of the event loop.
+            tasks.remove(row);
+            tasks.append({display: "Window", IsWindow: true});
+            const current = findChild(dock.item, "taskBounce" + row);
+            verify(current !== null && current !== departing);
+            wait(50);
+            compare(current.running, false);
+            compare(current.offset, 0);
+            if (data.tag === "launch without a service ID") {
+                dock.item.rememberLaunch(findChild(dock.item, "task" + row));
+                tryVerify(() => current.offset > 0);
+            }
+        } finally {
+            if (tasks.count > row) tasks.remove(row, tasks.count - row);
+        }
+    }
     function test_lifecycle() {
         const component = Qt.createComponent("qrc:/qml/TaskBounce.qml");
         compare(component.status, Component.Ready, component.errorString());

@@ -54,13 +54,14 @@ retained by launcher URL and dispatched after menu/preview dismissal. Native sta
 changes cover externally initiated launches when KDE reports them. Repeated launch
 notifications do not restart a running bounce. Synchronous row-count changes are coalesced before adaptive surface sizing, so a
 launcher/window replacement cannot briefly shrink and regrow the canvas.
-A bounded table (at most 64 service identities) lets a replacement startup/window
-delegate recover the pending launch feedback rather than dropping a queued call to
-a destroyed launcher. Entries expire after the configured finite sequence duration,
-are pruned on launch and never trigger an unrelated row. A replacement starts its
-own finite sequence; no timer or polling loop is introduced. Delegate destruction
-still owns animation cleanup. Disabled/idle
-components do not animate or update geometry.
+A bounded table (at most 64 service identities) lets a replacement delegate for
+the same launcher recover pending launch feedback. Entries expire after the
+configured animation duration and are pruned on launch.
+
+Each task coalesces native startup, attention and suppression changes with its
+own single-shot QML timer. A launch without a service ID uses this timer too.
+Removing the task cancels its pending work, including when KDE replaces a
+startup row before it has been painted.
 
 ## Provenance and installation
 

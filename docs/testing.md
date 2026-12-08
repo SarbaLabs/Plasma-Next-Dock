@@ -1747,3 +1747,22 @@ the previous running dock and four on the updated dock produced no TaskBounce
 exceptions. Both dock restarts and the focused bounce tests also passed. The
 dock and Plasma Shell stayed active and the profile file's SHA-256 matched the
 one recorded before restarting the dock.
+
+### Bounce during task replacement
+
+On Kubuntu 26.10 (Plasma 6.7.5, Qt 6.11.2), the installed reference dock
+logged a delayed call to `TaskBounce.play()` on two of three KCalc launches
+after a reboot. The earlier campaign reproduced it on four of four launches.
+
+The Qt Quick regression replaces a task row while a startup, suppression or
+launch request without a service ID is pending. All three cases failed on
+the reference build under Kubuntu Wayland. With the fix they leave the
+replacement icon at rest. A new launch request on a surviving row still
+animates it. The existing tests also exercise attention, suppression and
+recovery of launch feedback for a known launcher after row replacement.
+
+The updated dock stayed active through ten KCalc open/close cycles without
+an invalid-context or TaskBounce exception. The full 19-entry CTest suite
+and staged user installation passed on Kubuntu and CachyOS (Qt 6.12.1).
+A live Wayland fixture on both desktops exercised native startup feedback
+through its visible rise and return to rest.

@@ -25,7 +25,7 @@ The repository became public on the same day. Anonymous access was verified. Git
 
 ## Maintenance after 1.00.00
 
-The [post-release desktop checks](testing.md#post-release-desktop-checks) for `b249e7a` passed all 19 CTest entries on Kubuntu 26.04.1 LTS, Kubuntu 26.10, Fedora KDE 45 and openSUSE Leap 16.1. The remaining desktop issue is a delayed launch-bounce callback reproducible when opening KCalc on Kubuntu 26.10.
+The [post-release desktop checks](testing.md#post-release-desktop-checks) for `b249e7a` passed all 19 CTest entries on Kubuntu 26.04.1 LTS, Kubuntu 26.10, Fedora KDE 45 and openSUSE Leap 16.1. The campaign exposed a launch-bounce callback that survived removal of its task. The [fix and KCalc retest](testing.md#bounce-during-task-replacement) cover the affected delegate lifecycle.
 
 - Compact docks keep a stable capsule length while magnification passes between icons. Neighboring icons exchange space together, including across separators. The background follows the visible icon row and returns to its resting size over a module with magnification disabled. Wide hover waves update the row once per animation step. The [hover and overflow tests](testing.md#cpu-cost-of-wide-hover-waves) also check the icon widths when the zoom budget is reached.
 
