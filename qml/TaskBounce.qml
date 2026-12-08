@@ -42,14 +42,32 @@ Item {
         } else if (reason === "attention") stop();
         if (!launchEnabled && reason === "launch") stop();
     }
-    onAnimationsEnabledChanged: Qt.callLater(refresh)
-    onAttentionEnabledChanged: Qt.callLater(refresh)
-    onLaunchEnabledChanged: Qt.callLater(refresh)
-    onAttentionChanged: Qt.callLater(refresh)
-    onSuspendedChanged: Qt.callLater(refresh)
-    onAmplitudeChanged: Qt.callLater(refresh)
-    onStartupChanged: if (startup) Qt.callLater(launch)
-    Component.onCompleted: { Qt.callLater(refresh); if (startup) Qt.callLater(launch); }
+    // KDE may replace a startup row before the next frame. Keep deferred
+    // feedback with its delegate so removing that row cancels the pending work.
+    function requestUpdate(withLaunch = false) {
+        if (withLaunch) pendingUpdate.launchPending = true;
+        pendingUpdate.start();
+    }
+    Timer {
+        id: pendingUpdate
+        interval: 0
+        property bool launchPending: false
+        onTriggered: {
+            const launchRequested = launchPending;
+            launchPending = false;
+            bounce.refresh();
+            if (launchRequested) bounce.launch();
+        }
+    }
+    onAnimationsEnabledChanged: requestUpdate()
+    onAttentionEnabledChanged: requestUpdate()
+    onLaunchEnabledChanged: requestUpdate()
+    onAttentionChanged: requestUpdate()
+    onSuspendedChanged: requestUpdate()
+    onAmplitudeChanged: requestUpdate()
+    onStartupChanged: if (startup) requestUpdate(true)
+    Component.onCompleted: requestUpdate(startup)
+    Component.onDestruction: pendingUpdate.stop()
     SequentialAnimation {
         id: movement
         loops: bounce.reason === "attention" ? Animation.Infinite : Math.max(1, Math.min(5, bounce.repetitions))
@@ -58,6 +76,6 @@ Item {
         NumberAnimation { target: bounce; property: "progress"; to: 0.3; duration: 110 * bounce.timing; easing.type: Easing.OutQuad }
         NumberAnimation { target: bounce; property: "progress"; to: 0; duration: 100 * bounce.timing; easing.type: Easing.InQuad }
         PauseAnimation { duration: 280 * bounce.timing }
-        onFinished: { bounce.progress = 0; bounce.reason = ""; Qt.callLater(bounce.refresh); }
+        onFinished: { bounce.progress = 0; bounce.reason = ""; bounce.requestUpdate(); }
     }
 }

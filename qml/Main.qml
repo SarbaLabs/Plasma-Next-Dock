@@ -495,7 +495,7 @@ Item {
     property int launchSerial: 0
     function rememberLaunch(slot) {
         if (!slot || dockOptions.bounceEnabled === false || dockOptions.bounceOnLaunch === false) return;
-        if (!slot.launchKey) { Qt.callLater(() => { if (slot) slot.triggerLaunchBounce(); }); return; }
+        if (!slot.launchKey) { slot.requestLaunchBounce(); return; }
         const now = Date.now();
         const entries = {};
         const keys = Object.keys(launchFeedback).filter(key => launchFeedback[key].until > now).slice(-63);
@@ -795,7 +795,7 @@ Item {
                                 }
                             }
                             function triggerTestBounce() { bounce.test(); }
-                            function triggerLaunchBounce() { bounce.launch(); }
+                            function requestLaunchBounce() { bounce.requestUpdate(true); }
                             TaskBounce {
                                 id: bounce
                                 objectName: "taskBounce" + slot.index

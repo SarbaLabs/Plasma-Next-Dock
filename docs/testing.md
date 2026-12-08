@@ -1747,3 +1747,68 @@ the previous running dock and four on the updated dock produced no TaskBounce
 exceptions. Both dock restarts and the focused bounce tests also passed. The
 dock and Plasma Shell stayed active and the profile file's SHA-256 matched the
 one recorded before restarting the dock.
+
+### Bounce during task replacement
+
+On Kubuntu 26.10 (Plasma 6.7.5, Qt 6.11.2), the installed reference dock
+logged a delayed call to `TaskBounce.play()` on two of three KCalc launches
+after a reboot. The earlier campaign reproduced it on four of four launches.
+
+The Qt Quick regression replaces a task row while a startup, suppression or
+launch request without a service ID is pending. All three cases failed on
+the reference build under Kubuntu Wayland. With the fix they leave the
+replacement icon at rest. A new launch request on a surviving row still
+animates it. The existing tests also exercise attention, suppression and
+recovery of launch feedback for a known launcher after row replacement.
+
+The updated dock stayed active through ten KCalc open/close cycles without
+an invalid-context or TaskBounce exception. The full 19-entry CTest suite
+and staged user installation passed on Kubuntu and CachyOS (Qt 6.12.1).
+A live Wayland fixture on both desktops exercised native startup feedback
+through its visible rise and return to rest.
+
+On Kubuntu 26.04.1 LTS (Plasma 6.6.6, Qt 6.10.2), both KCalc launches on
+the reference dock produced the delayed-call error. Three dock restarts did
+not reproduce the earlier startup warning. On Debian 13.7 (Plasma 6.3.6,
+Qt 6.8.2), three restarts and three KCalc launches on the reference dock
+produced no bounce warnings. The focused Wayland test reproduced all three
+task replacement failures on the reference build on both systems.
+
+With `ba9d071`, each system passed all 19 CTest entries, user and staged
+installation, and the three Wayland replacement cases. Five dock service
+restarts and eight KCalc open/close cycles per system produced no bounce
+or invalid-context errors. The visual test captured the raised icon and
+verified its return to rest. Both dock profiles retained their original
+checksums.
+
+Debian's Qt 6.8.2 bytecode compiler processed all 72 tracked QML files.
+Its formatter failed to round-trip a loop in the existing
+`AudioService.qml`. The same formatter error occurred on the reference
+source. The bytecode and runtime tests used the original source files.
+
+On Fedora KDE 45 (Plasma/KWin 6.8.1, Qt 6.11.2), the three Wayland
+replacement cases failed on `b249e7a` even though three dock restarts and
+three KCalc launches produced no bounce warnings. All three cases passed
+with the fix at `d0be12c`. The installed dock completed five restarts and
+eight KCalc open/close cycles without a bounce or invalid-context error.
+The Wayland fixture showed the icon rising and returning to rest. All 19
+CTest entries passed, all 72 tracked QML files compiled to bytecode, and
+the user and staged installations succeeded.
+
+On the first focused Wayland run, the edge-click test lost its hover
+state during a bounce. It passed on three isolated repeats and when run
+again with the other bounce tests. The cause of that single failure is
+unconfirmed.
+
+On openSUSE Leap 16.1 (Plasma/KWin 6.6.4, Qt 6.11.0), each of three
+KCalc launches on `b249e7a` reproduced the delayed call to
+`TaskBounce.play()`. Three dock restarts produced no bounce warnings.
+The reference build also failed all three task replacement cases under
+Wayland. With `21a241c`, all three passed. Five restarts and eight KCalc
+open/close cycles produced no bounce or invalid-context errors.
+
+The four-edge click and hover test passed on its first run and both isolated
+repeats. The visual test captured the raised icon and verified its return to
+rest. All 19 CTest entries passed, Qt compiled all 72 tracked QML files to
+bytecode, and both user and staged installations succeeded. The installed
+dock remained active with the original profile checksum.
