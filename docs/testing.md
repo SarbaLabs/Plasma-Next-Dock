@@ -1644,3 +1644,11 @@ layouts. The updated build published 330–331. In a second series without the
 layout counter, the same VM alternated the two builds three times. Median
 process CPU time between the first and last sample fell from 1.58 s to
 0.90 s (43%). The 95th-percentile frame intervals overlapped at about 24–25 ms.
+
+The overflow test waits for the shared hover clock to stop, then publishes
+three fully magnified slots in one synthetic frame. It checks each slot's
+actual width against the two-icon zoom budget before adding the remaining
+windows. Its teardown removes every extra row even after an assertion fails.
+A timing probe on CachyOS exercised the pending-frame case at four scale
+factors (1, 1.25, 1.5 and 2). A separate deliberate failure left all the
+subsequent adaptive-layout cases passing.

@@ -591,40 +591,48 @@ TestCase {
     }
     function test_liveCountOverflowAndRecovery() {
         tryCompare(dock, "status", Loader.Ready);
-        const source = findChild(dock.item, "taskSourceLoader");
-        const tasks = source.item.tasks;
-        const viewport = findChild(dock.item, "pinnedViewport");
+        const root = dock.item;
+        const tasks = findChild(root, "taskSourceLoader").item.tasks;
+        const viewport = findChild(root, "pinnedViewport");
+        const clock = findChild(root, "hoverAnimation");
         const original = tasks.count;
-        tryCompare(dock.item, "base", 40);
-        for (let i = original; i < 22; ++i)
-            tasks.append({decoration: "folder", display: "Extra", IsWindow: false, IsActive: false});
-        tryCompare(dock.item, "base", 40);
-        compare(dock.item.barThickness, 60);
-        const first = findChild(dock.item, "task0");
-        dock.item.hovering = true;
-        dock.item.pointerIndex = 0;
-        tryVerify(() => first.size > dock.item.base);
-        verify(first.size <= dock.item.maximum + 0.001);
-        tryCompare(first, "animatedFactor", 1);
-        // Simulate animation tails at distant icons without changing count/output.
-        const next = findChild(dock.item, "task1");
-        const third = findChild(dock.item, "task2");
-        first.animatedFactor = 1; next.animatedFactor = 1; third.animatedFactor = 1;
-        tryVerify(() => dock.item.animatedWeight >= 2.99);
-        verify(dock.item.animatedWeight * dock.item.zoomBudgetScale <= 2.001);
-        for (let i = tasks.count; i < 80; ++i)
-            tasks.append({decoration: "folder", display: "Overflow", IsWindow: false, IsActive: false});
-        tryCompare(dock.item, "base", 40);
-        tryVerify(() => viewport.contentWidth > viewport.width);
-        mouseWheel(viewport, viewport.width / 2, viewport.height / 2, 0, -120);
-        tryVerify(() => viewport.contentX > 0);
-        viewport.contentX = viewport.contentWidth - viewport.width;
-        const last = findChild(dock.item, "icon79");
-        tryVerify(() => last.mapToItem(dock.item, 0, 0).x < dock.item.width);
-        tasks.remove(original, tasks.count - original);
-        tryCompare(dock.item, "base", 40);
+        try {
+            tryCompare(root, "base", 40);
+            for (let i = original; i < 22; ++i)
+                tasks.append({decoration: "folder", display: "Extra", IsWindow: false, IsActive: false});
+            tryCompare(root, "layoutCount", 22);
+            compare(root.base, 40);
+            compare(root.barThickness, 60);
+            root.pointerIndex = 0;
+            root.hovering = true;
+            tryCompare(clock, "running", false);
+            const slots = [0, 1, 2].map(row => findChild(root, "task" + row));
+            compare(slots[0].size, root.maximum);
+
+            // Publish and inspect one synthetic frame before the next event
+            // can replace the overlapping sizes with a normal hover wave.
+            for (const slot of slots) slot.animatedFactor = 1;
+            clock.publishWave();
+            compare(root.animatedWeight, 3);
+            fuzzyCompare(root.zoomBudgetScale, 2 / 3, 0.00001);
+            for (const slot of slots)
+                fuzzyCompare(slot.size, root.base + (root.maximum - root.base) * 2 / 3, 0.001);
+
+            for (let i = tasks.count; i < 80; ++i)
+                tasks.append({decoration: "folder", display: "Overflow", IsWindow: false, IsActive: false});
+            tryCompare(root, "base", 40);
+            tryVerify(() => viewport.contentWidth > viewport.width);
+            mouseWheel(viewport, viewport.width / 2, viewport.height / 2, 0, -120);
+            tryVerify(() => viewport.contentX > 0);
+            viewport.contentX = viewport.contentWidth - viewport.width;
+            const last = findChild(root, "icon79");
+            tryVerify(() => last.mapToItem(root, 0, 0).x < root.width);
+        } finally {
+            root.hovering = false;
+            if (tasks.count > original) tasks.remove(original, tasks.count - original);
+        }
+        tryCompare(root, "base", 40);
         tryCompare(viewport, "contentX", 0);
         compare(dockOptions.iconSize, 40);
-        dock.item.hovering = false;
     }
 }
