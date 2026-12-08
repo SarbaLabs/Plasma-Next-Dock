@@ -5,7 +5,9 @@ import QtQuick
 // easing clocks can briefly grow or shrink the entire strip on a reversal.
 FrameAnimation {
     required property int durationMs
-    property real animatedWeight: 0
+    // Publish all widths together. Reading live delegate widths while they
+    // change would repack the whole dock once per moving icon in this frame.
+    property var wave: ({weights: new Map(), total: 0})
     readonly property var moving: new Set()
     readonly property var targets: new Set()
     property bool advancing: false
@@ -26,13 +28,13 @@ FrameAnimation {
         moving.delete(slot);
         targets.delete(slot);
     }
-    function syncWeight() {
-        let sum = 0;
-        for (const slot of targets) sum += slot.animatedFactor;
-        for (const slot of moving) {
-            if (!targets.has(slot)) sum += slot.animatedFactor;
-        }
-        animatedWeight = sum;
+    function publishWave() {
+        const weights = new Map();
+        for (const slot of targets) weights.set(slot, slot.animatedFactor);
+        for (const slot of moving) weights.set(slot, slot.animatedFactor);
+        let total = 0;
+        for (const weight of weights.values()) total += weight;
+        wave = {weights, total};
     }
     onTriggered: {
         const dt = frameTime * 1000;
@@ -40,15 +42,13 @@ FrameAnimation {
         remaining = Math.max(0, remaining - dt);
         advancing = true;
         for (const slot of moving) {
-            if (step === 1 || Math.abs(slot.factor - slot.animatedFactor) < 0.00001) {
-                slot.animatedFactor = slot.factor;
-                moving.delete(slot);
-            } else {
-                slot.animatedFactor += (slot.factor - slot.animatedFactor) * step;
-            }
+            slot.animatedFactor = step === 1 ? slot.factor
+                : slot.animatedFactor + (slot.factor - slot.animatedFactor) * step;
         }
+        // Finish the entire wave before retiring its slots, including on Qt 6.8.
+        if (remaining === 0) moving.clear();
         advancing = false;
-        syncWeight();
+        publishWave();
         if (moving.size === 0) stop();
     }
 }
