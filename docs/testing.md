@@ -1668,3 +1668,82 @@ On CachyOS Wayland an isolated dock with 40 px icons showed three 8 px orange
 dots across horizontal and vertical docks. The French settings dialog showed
 the same diameter and color. The four-edge separator test also passed in the
 Debian Wayland session.
+
+## Post-release desktop checks
+
+### Kubuntu 26.04.1 LTS
+
+On 8 December 2026, the existing Kubuntu checkout updated from `5964aa5` to
+`b249e7a`. With Plasma/KWin 6.6.6 and Qt 6.10.2, `./install.sh` passed all
+19 CTest entries and installed the dock in the user's prefix. A separate staged
+installation succeeded. The installed dock restarted through the existing
+Plasma session service and discovered all five bundled modules.
+
+In a KWin Wayland session, the Qt Quick tests exercised the four dock edges,
+magnification at reach 8 with 12 icons and independent wheel scrolling of
+overflowing pinned and unpinned application blocks. Captures of an isolated
+dock showed three separate orange dots on the horizontal and vertical edges
+and an 8 px diameter in the French settings dialog.
+
+On the first restart the installed dock logged four delayed calls to
+`TaskBounce.qml:39` after the QML context became invalid. The service stayed
+active. A second isolated restart and opening and closing KCalc did not
+reproduce the exception. The bounce lifecycle and launcher row replacement
+tests passed under Wayland. Its trigger remains unconfirmed.
+
+### Kubuntu 26.10
+
+On 8 December 2026, a clean checkout of `b249e7a` built on Plasma/KWin 6.7.5
+and Qt 6.11.2. All 19 CTest entries, QML parsing and a staged installation
+passed. The installed executable loaded each of the five bundled modules.
+The Wayland tests exercised wheel input on all four edges, independent
+scrolling in both application blocks, and magnification across 12 icons at
+reach 8. Captures of the French settings dialog and both dock orientations
+confirmed three separate dots at the selected 8 px diameter.
+
+Neither the initial launch nor a second start logged a bounce exception. With
+the installed dock running, opening KCalc produced a delayed QML exception in
+`TaskBounce.qml:35` when the startup animation tried to call `play()` on a task
+whose QML context had become invalid. Three more cycles each added one
+exception while KCalc was open and none on closing it. The dock stayed active
+and the isolated bounce lifecycle and row replacement tests passed. This gives
+a repeatable desktop case for the invalid-context symptom also seen on the LTS.
+
+### Fedora KDE 45
+
+On 8 December 2026 the existing checkout advanced from `5964aa5` to
+`b249e7a`. Plasma/KWin 6.8.1 ran a Wayland session with Mesa llvmpipe and
+Qt 6.11.2. The source installer passed all 19 CTest entries and updated the
+user installation. All 70 tracked QML files in the dock, modules and tests
+parsed with Fedora's Qt tools. Staged installation succeeded, and the
+installed binary loaded all five bundled modules individually.
+
+Wayland checks passed for separators and wheel input on all four edges,
+independent scrolling of the two application blocks, and hover magnification
+at reach 8 with 12 icons. Captures showed the three separate orange dots in
+both orientations and an 8 px diameter in the French settings dialog.
+
+With launch bounce enabled in the existing profile, two KCalc open/close cycles
+before the update and four after it produced no TaskBounce exceptions in the
+running dock's journal. Both restarts of the updated dock and the isolated
+bounce tests also passed. The Kubuntu 26.10 exception remains reproducible on
+that VM; this Fedora run did not establish a cause.
+
+### openSUSE Leap 16.1
+
+On 8 December 2026 the existing checkout advanced from `5964aa5` to
+`b249e7a` on Plasma/KWin 6.6.4 and Qt 6.11.0. The source installer passed
+all 19 CTest entries and installed to the user's prefix. All 70 tracked QML
+files in the dock, modules and tests parsed with Leap's Qt tools. A staged
+installation and individual loading of the five installed modules succeeded.
+
+In the Wayland session with Mesa llvmpipe, the four-edge separator and wheel
+tests, independent application scrolling and reach-8 magnification with 12
+icons passed. Horizontal and vertical captures showed three separate orange
+dots matching the 8 px size in the French settings dialog.
+
+The existing profile had launch bounce enabled. Two KCalc open/close cycles on
+the previous running dock and four on the updated dock produced no TaskBounce
+exceptions. Both dock restarts and the focused bounce tests also passed. The
+dock and Plasma Shell stayed active and the profile file's SHA-256 matched the
+one recorded before restarting the dock.
