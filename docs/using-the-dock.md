@@ -20,6 +20,8 @@ Use the gear next to a separator to choose **Bar**, **Dash**, **Dot**, **Dotted*
 
 Choose a system color to follow the desktop theme, or pick a fixed color. **Thickness** controls the bar or dash and **Diameter** controls the dots. The maximum depends on the available room. The dotted style always leaves a gap between its three dots. **Separator space** independently sets the distance between neighboring blocks, even for an invisible separator. Leave it at **Default** for the usual spacing or set it to 1–256 logical pixels. Enter 0 in either size field to restore its default.
 
+![Separator settings with Dotted style, a 6 px dot diameter, the system highlight color and 24 px of space](images/separator-settings.png)
+
 - **Applications menu.** Browse categories and subfolders, search, or keep frequently used applications in Favorites. Drag favorites to reorder them or drag an application onto the dock to pin it.
 - **Unpinned applications.** Show running applications that have no launcher on this dock. Configure sorting from the module’s context menu. Drag one of its applications into the pinned area to keep it.
 - **Folders.** Add a directory from Dolphin. Drop files on an existing folder shortcut to copy them into it. To insert a new folder shortcut at a specific position, hold the dragged folder over the dock for two seconds, then drop it in the gap. In manual sort mode, you can reorder shortcuts on the dock.
@@ -48,5 +50,9 @@ The Plasma launcher shortcut (normally **Meta**) opens the dock’s Applications
 ## Explore the appearance settings
 
 Use **Appearance** to choose the background, tint, blur, border and corner radii. In **Free** mode you can set the capsule thickness independently of the icons. **Extend the Dock** stretches the background along the selected edge. **Icons and animations** controls magnification, hover lift, spacing and icon colors. Use **Indicators** to distinguish running and active windows.
+
+On a compact dock, the capsule grows as icons magnify. It keeps a steady length
+as the pointer moves between neighboring icons that magnify, then contracts when
+the pointer leaves them or reaches a module with magnification switched off.
 
 [Capsule backgrounds](backgrounds.md) · [Indicators](indicators.md) · [Task behavior](behavior.md) · [Audio and media controls](application-status.md)

@@ -2,6 +2,10 @@
 
 ## Modes and compatibility
 
+In **Modules**, each module's appearance button controls whether its entries
+show dock indicators. The pinned block follows the dock-wide settings. The
+green and red mount-state dots for removable media remain visible in every mode.
+
 macOS is the default: the original four-pixel dot (scaled with adaptive fit) retains
 its active/inactive colors, slot position and magnification behavior. Plasma mode
 uses widgets/tasks FrameSvg prefixes for orientation and normal/focus/minimized/
@@ -88,7 +92,7 @@ References: KDE kwin src/plugins/slidingpopups/slidingpopups.cpp and
 src/layershellv1window.cpp; kwindowsystem src/platforms/wayland/windoweffects.cpp.
 Licensing/provenance of reused indicator components is in licensing.md.
 
-## Desktop acceptance (pending)
+## Desktop regression checklist
 
 - Existing configuration: macOS dots unchanged; optional group symbol works on
   opening/closing windows; Plasma/Custom do not leave stale macOS dots.
@@ -96,7 +100,7 @@ Licensing/provenance of reused indicator components is in licensing.md.
   states and theme changes. Explicit decoration/group toggles in every mode.
 - Custom styles, every state dimension, active child inside and beyond the limit,
   separate unfocused color, accent changes, icon fallback, minimized desaturation.
-- Small/large icons, magnification and adaptive fit, all four edges, fractional
+- Small/large icons, magnification and overflowing application blocks, all four edges, fractional
   scaling, scrolling and multiple outputs. No clipping or layout oscillation.
 - Apply/Close, mode switching and process restart preserve settings. French session
   translates settings and existing context menus; English remains source fallback.
@@ -127,7 +131,7 @@ state-dependent indicator sizes still apply.
 Frame-sampled tests reproduce the original bottom/right Custom failures and
 verify stable cross-axis coordinates during growth and shrinkage on all four
 edges, for Custom and native Plasma strips. Recheck this correction on CachyOS,
-including configured state sizes, scrolling and adaptive fit.
+including configured state sizes and independently scrolling application blocks.
 
 ## Hover highlight and standalone palette
 

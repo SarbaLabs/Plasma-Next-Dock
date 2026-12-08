@@ -33,13 +33,15 @@ lift without changing scale, falloff or longitudinal positions. The secondary
 rebound is 30% of the main jump.
 
 AdaptiveLayout reserves maximum bounce headroom in the drawing surface before
-animation begins. Amplitude scales with adaptive icon shrinking. The visible
+animation begins. Bounce amplitude follows the scale used to fit the available
+screen depth. Opening more windows preserves the resting icon size. The visible
 capsule, end padding, separator, indicators and dodge geometry do not bounce or
 grow during animation. Native input geometry uses the same per-task lane as primary/middle clicks,
 context targeting, drag hit testing and wheel cycling. Each lane spans the current
 longitudinal icon bounds and the full inward bounce envelope through to the physical
 screen edge. Bounce never moves this hit target or rebuilds its mask each frame.
-Inter-task gaps and separators remain distinct; overflow clips to the canvas.
+Inter-task gaps and separators remain distinct. Each overflowing application
+block clips its own entries.
 Badges and preview anchors continue to follow the actual icon.
 
 Bounce stops at rest while dragging, while an interactive preview is displayed,
@@ -83,7 +85,7 @@ Validate on CachyOS/KWin:
 - Launch pinned applications and request a new instance from middle/context clicks;
   compare launch toggle on/off. Native external startup depends on application support.
 - Trigger/clear application attention, with revealAttention both on and off.
-- Test four edges, reverse order, HiDPI, crowded dock shrink/scroll, high zoom/lift,
+- Test four edges, different block orders, HiDPI, independently scrolling application blocks, high zoom/lift,
   0/64 px height, 50/200% speed and master disable mid-animation.
 - Hover, preview open/close, drag, native menu placement, audio/badges, separator,
   blur/glow and hide/reveal remain usable and correctly aligned.
@@ -102,7 +104,7 @@ Recheck primary/middle clicks with the pointer held against the physical edge,
 between the icon and capsule, and on the icon itself. Launch a closed application,
 then another instance, without moving the pointer. Zoom should remain active;
 leaving the complete task/capsule/edge input region should still reset it. Repeat
-on all four edges with reversed order and overflow; verify audio mute controls
+on all four edges with reordered blocks and overflow; verify audio mute controls
 still take priority and tooltips remain anchored to the visible icon.
 
 ### Remaining zoom correction

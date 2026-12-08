@@ -59,10 +59,10 @@ normal user-installed native executable, not a sandbox bypass.
 - Our plasma-macos-dock PipeWireThumbnail.qml: LGPL-2.0-or-later wrapper attribution
   is retained in WindowThumbnail.qml and docs/licensing.md.
 
-## CachyOS acceptance — pending
+## CachyOS regression checklist
 
-Use ./install.sh after updating this branch; quit and restart only Plasma Next
-Dock. Ensure kpipewire is installed. Keep the stable dock installed separately.
+Build the revision under test and relaunch Plasma Next Dock. The installer
+checks the KPipeWire dependency. [Installation guide](installation.md)
 
 1. Open two or more Dolphin/Konsole/Firefox windows. One icon should represent
    each application; its count follows windows opening/closing.
@@ -78,7 +78,7 @@ Dock. Ensure kpipewire is installed. Keep the stable dock installed separately.
 6. Close/open/reorder windows while the preview is open. No stale action may affect
    another application. Large groups scroll and release off-screen captures.
 7. Check Pin/Unpin, persisted order, drag reorder, native menus including Close All,
-   adaptive shrinking, wheel scrolling, magnification and bounded glow.
+   independent block scrolling at the configured icon size, magnification and bounded glow.
 8. Check dodge with each member of a group separately, current desktop/activity
    filtering, multiple outputs, fractional scale and theme changes.
 

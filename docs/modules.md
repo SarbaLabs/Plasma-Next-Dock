@@ -2,7 +2,8 @@
 
 A package is a directory of editable files. The core discovers packages once at
 process startup and creates an independent provider for each dock that enables
-one. Configure → Modules positions each provider as a block around the pinned launchers.
+one. Configure → Modules places each provider and the pinned launcher block
+in the user's chosen order across three zones.
 The inspection command also works for generic modules, such as the counter.
 
 ## Try the example
@@ -156,7 +157,9 @@ other targets retain their existing actions.
 
 ## Removable media
 
-The [USB package](../modules/org.sarbalabs.usb) observes the KDE Places model and Solid optical-disc notifications.
+The [Removable media package](../modules/org.sarbalabs.usb) retains its original
+ID, `org.sarbalabs.usb`, so existing profiles keep their settings and placement.
+It observes the KDE Places model and Solid optical-disc notifications.
 It resolves each volume's Solid drive ancestor to identify USB drives, removable media and optical drives. Each
 module instance presents the shared observer's volumes in its own dock.
 Operations resolve a current volume identifier at dispatch. A pending open
@@ -170,6 +173,11 @@ Dropping a mounted volume on Trash unmounts just that volume. A separate drag
 from an unmounted volume requests safe removal of its drive if supported and
 available. A red cross on the eject symbol marks an unavailable action.
 UDisks performs its own in-use and authorization checks.
+
+Attached ISO 9660 and UDF images can expose their filesystem on a loop device
+or one of its partitions. **Eject** unmounts the selected filesystem if needed,
+then calls UDisks2 `Loop.Delete` on the backing loop device. Another mounted
+partition on that loop prevents detachment. The image file stays on disk.
 
 ## Module popups
 
