@@ -85,11 +85,28 @@ TestCase {
         tryVerify(() => !!findChild(page, "separatorSettingsWindow"));
         const dialog = findChild(page, "separatorSettingsWindow");
         verify(dialog.visible);
-        findChild(dialog, "separatorStyleControl").activated(3);
+        const style = findChild(dialog, "separatorStyleControl");
+        style.activated(style.keys.indexOf("dotted"));
+        const size = findChild(dialog, "separatorSizeControl");
+        compare(size.to, 8); // Three dots across 26 px, with two gaps.
+        size.value = 7;
+        size.valueModified();
+        const roles = findChild(dialog, "colorRoleControl");
+        roles.activated(roles.parent.paletteSource.keys.indexOf("highlight"));
+        compare(profile.values.moduleSettings["#separator-2"].colorRole, "highlight");
+        roles.activated(roles.parent.paletteSource.keys.indexOf("custom"));
+        const picker = findChild(dialog, "fixedColorDialog");
+        picker.selectedColor = "#0088cc";
+        picker.accepted();
         const space = findChild(dialog, "separatorSpaceControl");
         space.value = 45;
         space.valueModified();
-        compare(profile.values.moduleSettings["#separator-2"], {style: "invisible", space: 45});
+        compare(profile.values.moduleSettings["#separator-2"], {
+            style: "dotted", markSize: 7, colorRole: "custom", color: "#0088cc", space: 45});
+        style.activated(style.keys.indexOf("invisible"));
+        verify(!size.visible && !roles.visible && space.visible);
+        style.activated(style.keys.indexOf("dotted"));
+        compare(size.value, 7);
         verify(!profile.values.moduleSettings["#separator-1"]);
         dialog.close();
         page.removeSeparator("#separator-1");

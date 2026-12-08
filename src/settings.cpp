@@ -254,9 +254,11 @@ QVariantMap DockSettings::normalized(const QVariantMap &input)
         if (!id.startsWith("#separator-")) continue;
         auto options = preferences.value(id).toMap();
         const auto style = options.value("style").toString();
-        if (style != "dash" && style != "dot" && style != "invisible") options["style"] = "bar";
+        if (style != "dash" && style != "dot" && style != "dotted" && style != "invisible") options["style"] = "bar";
         // Zero follows the dock's existing icon and zone spacing.
         options["space"] = std::clamp(options.value("space").toInt(), 0, 256);
+        options["markSize"] = std::clamp(options.value("markSize").toInt(), 0, 96);
+        if (!QColor::isValidColorName(options.value("color").toString())) options["color"] = "#808080";
         preferences[id] = options;
     }
     result["moduleSettings"] = preferences;

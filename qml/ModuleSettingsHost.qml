@@ -19,7 +19,7 @@ Loader {
         active = false;
         moduleId = info.id;
         setSource(url, appearance ? {title: i18n("Module appearance: %1", info.name),
-            removableMedia: info.id === "org.sarbalabs.usb"} : {});
+            removableMedia: info.id === "org.sarbalabs.usb"} : info.settingsProperties ?? {});
         active = true;
     }
     onLoaded: {

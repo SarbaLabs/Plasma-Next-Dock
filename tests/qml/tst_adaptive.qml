@@ -321,7 +321,7 @@ TestCase {
             const before = findChild(root, "task0"), after = findChild(root, "task2");
             for (let edge = 0; edge < 4; ++edge) {
                 testEnvironment.setEdge(edge);
-                for (const style of ["bar", "dash", "dot", "invisible"]) {
+                for (const style of ["bar", "dash", "dot", "dotted", "invisible"]) {
                     const space = style === "invisible" ? 53 : 35;
                     testEnvironment.behaviorOptions({moduleSettings: {"#separator-1": {style, space}}});
                     tryCompare(slot, "width", space);
@@ -329,17 +329,41 @@ TestCase {
                     const gap = after.mapToItem(before, 0, 0).x - before.width;
                     fuzzyCompare(gap, space, 0.01);
                     if (!marker.visible) continue;
-                    fuzzyCompare(marker.x + marker.width / 2, space / 2, 0.51);
+                    fuzzyCompare(marker.mapToItem(slot, marker.width / 2, 0).x, space / 2, 0.51);
                     for (const offset of [0, 22]) {
                         testEnvironment.behaviorOptions({iconOffset: offset});
                         const center = marker.mapToItem(icon, marker.width / 2, marker.height / 2);
                         fuzzyCompare(root.vertical ? center.x : center.y, icon.width / 2, 0.01);
                     }
                     const shape = marker.mapToItem(root, Qt.rect(0, 0, marker.width, marker.height));
+                    if (style === "dotted") {
+                        const dots = [0, 1, 2].map(i => findChild(marker, "separatorDot" + i));
+                        verify(dots.every(dot => dot && dot.visible));
+                        testEnvironment.behaviorOptions({moduleSettings: {"#separator-1": {
+                            style, space, markSize: 96, colorRole: "custom", color: "#ed7034"}}});
+                        compare(dots[1].width, Math.floor((marker.height - 2) / 3));
+                        for (const dot of dots) {
+                            compare(dot.height, dot.width);
+                            compare(dot.color.toString(), "#ed7034");
+                        }
+                        verify(dots[1].y >= dots[0].height + 1);
+                        verify(dots[2].y >= dots[1].y + dots[1].height + 1);
+                        fuzzyCompare(dots[2].y + dots[2].height, marker.height, 0.01);
+                    }
                     if (style === "dot") fuzzyCompare(shape.width, shape.height, 0.01);
                     else compare(shape.width > shape.height, (style === "dash") !== root.vertical);
                 }
             }
+            for (const style of ["bar", "dot", "dash"]) {
+                testEnvironment.behaviorOptions({moduleSettings: {"#separator-1": {
+                    style, space: 35, markSize: 4, colorRole: "highlight"}}});
+                compare(style === "dash" ? marker.height : marker.width, 4);
+                compare(marker.tint, marker.paletteSource.resolve("highlight", "black", "white"));
+                compare(slot.width, 35);
+            }
+            testEnvironment.behaviorOptions({moduleSettings: {"#separator-1": {style: "dot", markSize: 12}}, iconSpacing: 7});
+            compare(marker.width, 12); // The dot can use the default gaps without moving either icon.
+            compare(slot.width, 6);
             testEnvironment.behaviorOptions({moduleSettings: {}, iconSpacing: 7});
             tryCompare(slot, "width", 6);
             compare(marker.style, "bar");

@@ -6,6 +6,10 @@ Item {
     id: root
     visible: false
     SystemPalette { id: system; colorGroup: SystemPalette.Active }
+    readonly property color defaultSeparatorColor: {
+        const text = Kirigami.Theme.textColor;
+        return Qt.rgba(text.r, text.g, text.b, text.a * 0.45);
+    }
     readonly property color shadowColor: system.shadow
     readonly property var keys: ["custom", "automatic", "window", "windowText", "base", "alternateBase",
         "text", "highlight", "highlightedText", "button", "buttonText", "link", "disabled", "positive", "neutral", "negative"]
