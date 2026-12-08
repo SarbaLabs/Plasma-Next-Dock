@@ -1827,3 +1827,13 @@ dock's QML view in the same Wayland session, with demonstration entries and
 a plain illustrated background. All three captures use 38 px resting icons.
 The compact capsule and the thin shelf are shown on a 526 px wide canvas.
 The extended example uses a 744 px canvas with an 8 px margin on each side.
+
+## 1.01.00 source archive
+
+On 8 December 2026, the extracted release candidate built on CachyOS with
+Qt 6.12.1 using `./install.sh` and a temporary installation prefix. All 19
+CTest entries passed. The installed executable reported `1.01.00` with both
+`--version` and `-v` and listed all five bundled modules. The desktop entry
+pointed to that executable, the French translation was installed, and all
+72 tracked QML files compiled to bytecode. Earlier desktop checks on all six
+reference configurations are recorded in the [compatibility matrix](compatibility.md).
