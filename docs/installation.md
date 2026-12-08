@@ -155,6 +155,20 @@ git switch --detach v1.00.00
 
 Quit and relaunch the running dock after updating. Source archives extracted from a release can use the same installer. To update an archive installation, extract the newer sources and run the installer in that directory.
 
+### Build the development branch
+
+The three-zone module editor, per-module effects, independent application scrolling and optical disc and ISO support were added after 1.00.00. For a new checkout, use `--branch main` in the clone command above. For an existing Git checkout, run the following as your desktop user (inside the build container on Bazzite):
+
+```bash
+cd ~/git/Plasma-Next-Dock
+git fetch origin
+git switch main
+git merge --ff-only origin/main
+./install.sh
+```
+
+Quit and reopen Plasma Next Dock to use the newly built version.
+
 ## Troubleshooting
 
 - **The build stops before CMake starts.** Read the list of missing packages. Run the suggested command, including the QML runtime modules, then rerun the installer. If a name is unconfirmed, refresh your distribution’s repository metadata and consult the family list above.

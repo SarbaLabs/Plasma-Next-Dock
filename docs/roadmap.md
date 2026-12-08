@@ -33,7 +33,7 @@ The [post-release desktop checks](testing.md#post-release-desktop-checks) for `b
 
 - Arrange modules, pinned applications and explicit separators in three ordered zones. Compact docks keep the zones together and extended docks distribute them along the edge. Separators appear between populated blocks in the same zone or across touching zones. Each separator has its own style (bar, dash, dot, three dots or invisible), system or fixed color, mark size and optional space in pixels. Visible marks follow the resting icon row in Free mode. Compact capsule length updates when icon spacing changes with separators present. Adjacent separators share a single slot using the first separator’s settings. Pinned and unpinned applications keep their configured size and scroll independently on overflow. Fixed modules, including Trash, stay in place during scrolling.
 
-- Expand the USB storage module to removable media, including USB disk bridges and optical discs. Existing module placements retain their identifier.
+- The Removable media module handles USB disk bridges, optical discs and attached ISO images. Existing profiles retain their module placement. [Using the modules](using-the-dock.md#arrange-and-use-modules)
 
 - Fix module context menus closing after a tooltip was shown. See the [regression checks](testing.md#module-context-menus-after-a-tooltip).
 

@@ -67,13 +67,15 @@ MenuTarget stores QPersistentModelIndex. Row removals/moves cannot redirect a
 window action to a different task; disappearance invalidates and closes the menu.
 Actions check validity at invocation. No per-frame scan, polling or timer is added.
 
+MenuTarget subscribes to task model changes only for a valid task index.
+Module and background menus stay open when right-clicking dismisses a tooltip.
+
 ## Dependencies and boundaries
 
 New direct build dependencies: Qt Widgets, KF6 I18n (including I18nQml, >=6.8),
 KIO FileWidgets, Service, Notifications, PlasmaActivitiesStats and gettext.
-PlasmaExtras and MPRIS are installed Plasma runtime modules. On CachyOS the README
-lists the package command; install.sh remains the complete build/test/install path.
-The application remains standalone, with no installed plasmoid/native QML plugin.
+PlasmaExtras and MPRIS are installed Plasma runtime modules. The source installer
+checks the packages, builds the dock and runs the tests. [Dependency lists](installation.md#dependencies-by-distribution-family)
 
 ## Audio, grouping and force quit
 

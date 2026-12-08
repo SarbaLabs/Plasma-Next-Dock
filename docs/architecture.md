@@ -4,8 +4,7 @@
 
 Plasma Next Dock owns a Qt Quick surface with the layer-shell role. It does not
 borrow a transparent Plasma panel or elevate the desktop containment. The host
-uses LayerShellQt and the existing compositor interfaces; no KWin script or binary
-effect is required by this first prototype.
+uses LayerShellQt and KWin's existing compositor interfaces.
 
 Three geometries have different responsibilities:
 
@@ -17,9 +16,10 @@ Three geometries have different responsibilities:
    Free layout tests the aligned resting span of the dock, using the same
    depth supplied to the exclusive-zone surface. Hover keeps the dock visible.
 
-The canvas is fixed during hover for a given task count; only the task row changes
-size. Long lists scroll within the output-limited canvas. Negative output origins
-are handled explicitly; all geometry is in logical coordinates, not physical pixels.
+The canvas stays fixed during hover for a given task count. The task row and
+compact capsule follow magnification within that space. Only overflowing
+application blocks scroll. All geometry uses logical coordinates and accounts
+for negative output origins.
 
 ## Components
 
@@ -33,8 +33,9 @@ are handled explicitly; all geometry is in logical coordinates, not physical pix
 - `src/screenedge.*`: isolated Qt Wayland protocol adapter. Generated bindings come
   from the installed plasma-wayland-protocols package. Qt private native surface
   access is contained here. Destruction/Hide releases the edge object.
-- `qml/LiveTasks.qml`: KDE TasksModel with grouping disabled and current desktop/
-  activity filters, also used by the controller. Activation stays in KDE's model.
+- `qml/LiveTasks.qml`: a presentation TasksModel with configurable grouping and
+  sorting, plus an ungrouped collision model filtered by desktop and activity.
+  Activation stays in KDE's model.
 - `qml/DemoTasks.qml`: inert fixture; it never launches apps or changes window state.
 - `qml/Main.qml`: initial task strip, solid capsule, continuous zoom, bounded glow.
 - `qml/CapsuleGlow.qml` and geometry helper: reused from Plasma macOS Dock.
@@ -114,11 +115,11 @@ window can take keyboard focus while the dock cannot. Settings/menu interaction
 inhibits hiding. Screen/edge changes queue reconstruction of the host, destroying
 QML before the controller; this surface recreation is not used for ordinary dodge.
 
-The live TasksModel uses SortManual, separateLaunchers and launchInPlace. Pin/Unpin
+The live TasksModel uses the configured sort order and enables separateLaunchers
+and task reordering for manual sorting. It enables launchInPlace in every mode. Pin/Unpin
 calls its native requestAddLauncher/requestRemoveLauncher methods and persists the
 resulting launcherList. Settings reorder that list without modifying desktop files
-or launching shell commands. The model still remains ungrouped for collision checks.
-No KDE global shortcuts backend is instantiated.
+or launching shell commands. The controller uses a separate ungrouped collision model.
 
 Source reference: LayerShellQt `src/interfaces/window.cpp` (including v6.3.4) for
 per-window shell selection; KDE `libtaskmanager/tasksmodel.h` for launcher APIs.
@@ -196,7 +197,8 @@ Flickable's content. Explicit Mouse|TouchPad acceptance also enables synthesized
 system wheel events (Qt rejects them with the default Mouse-only filter).
 Separate axis handlers feed one routing function; diagonal input is consumed once,
 pixel deltas take precedence and the current event position updates hover mapping.
-The handlers are enabled only for actual overflow with the context menu closed.
+With the context menu closed, the handlers run when either application block
+overflows or group cycling is enabled. The pointer selects the block to scroll.
 Source reference: Qt `src/quick/handlers/qquickwheelhandler.cpp`,
 `wantsPointerEvent()` device/source and orientation checks (Qt 6.8).
 
@@ -270,7 +272,8 @@ theme color stays the default, with an explicit custom override and zero-width o
 
 Separate iconSpacing, horizontalPadding (long-axis ends) and verticalPadding
 (short-axis thickness) replace the shared/hardcoded 10/12/10 values. AdaptiveLayout
-budgets all three before zoom and output fitting; all scale with icon shrinkage.
+budgets all three before zoom and output fitting. Adding tasks preserves these
+distances. A small output can still limit the fit across the dock's thickness.
 Short capsules use actual content plus end padding rather than a minimum 160 px.
 The canvas retains magnification headroom, and input/dodge use the updated capsule.
 
@@ -317,11 +320,11 @@ KDE grouping/sorting/filtering to the presentation model, leaving the ungrouped
 collision model's scope unchanged. TaskBehavior routes click/cycle requests without
 creating another backend. Output geometry is global logical geometry.
 
-Row direction reverses presentation, never saved launcher identity. A coalesced
-IsLauncher/HasLauncher boundary adds one scaled separator span to AdaptiveLayout;
-icons and indicators share its longitudinal offset and preserve their resting
-cross-axis anchors. Overflow wheel handling takes precedence over optional group
-cycling. Attention is an independent opt-in hide inhibitor. See behavior.md.
+TaskRows supplies the physical order of entries and explicit separators from
+the profile's module zones. It skips empty modules and collapses adjacent
+separators. AdaptiveLayout checks whether neighboring zones touch before
+allocating a boundary separator. Scrolling an overflowing application block
+takes precedence over cycling the group under the pointer. [Task behavior](behavior.md)
 
 ## Icon bounce composition
 
@@ -329,7 +332,7 @@ TaskBounce produces a normalized jump/rebound offset; Main adds it to icon hover
 lift along the inward cross-axis. AdaptiveLayout reserves maximum headroom before
 animation. Indicators and capsule stay in their resting geometry. Task input
 lanes cover the reserved bounce envelope through to the physical edge without
-following the animated y coordinate. Dodge remains capsule-only.
+following the animated y coordinate. Dodge uses the resting geometry for the selected layout mode.
 Native task startup/attention roles and launch requests drive animations; disabled,
 dragging, hidden-policy and preview states stop them at rest. See bounce.md.
 

@@ -1812,3 +1812,12 @@ repeats. The visual test captured the raised icon and verified its return to
 rest. All 19 CTest entries passed, Qt compiled all 72 tracked QML files to
 bytecode, and both user and staged installations succeeded. The installed
 dock remained active with the original profile checksum.
+
+### Documentation captures
+
+The module editor and separator settings images were captured from the
+`e9b1fcb` Qt Quick components in the CachyOS Wayland session. The capture
+used a temporary profile, the five bundled modules' English names, and a
+dotted separator between pinned and unpinned applications. Opening the
+separator's settings from its row produced the dialog shown in the
+[dock guide](using-the-dock.md#arrange-and-use-modules).

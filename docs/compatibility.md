@@ -1,6 +1,6 @@
 # Tested desktop configurations
 
-Plasma Next Dock targets KDE Plasma on Wayland. The oldest desktop validated during development is **Debian 13 with Plasma 6.3.6 and Qt 6.8.2**. This matrix records the pre-release campaign through 26 November 2026. For installation commands and distribution-specific dependencies, see the [source installation guide](installation.md).
+Plasma Next Dock targets KDE Plasma on Wayland. The oldest desktop validated during development is **Debian 13 with Plasma 6.3.6 and Qt 6.8.2**. The tables summarize the original source-installation campaign. For installation commands and distribution-specific dependencies, see the [source installation guide](installation.md).
 
 ## Reference desktops
 
@@ -16,6 +16,8 @@ All six configurations were built from the shared sources. CachyOS and Debian we
 | openSUSE Leap 16.1 | 6.6.4 | 6.11.0 | Native source build, Zypper | Four edges, extended dock, pinning, module replacement and blur requests to KWin. The maintainer also verified operation on Intel integrated graphics and a normal Plasma login after reboot. |
 
 The CachyOS version numbers identify the VM used for the final local build. The multi-monitor checks took place separately on the maintainer’s desktop. [Desktop test records](testing.md)
+
+On 8 December 2026, the post-release checks covered module layout, separators, scrolling and hover on the reference desktops. The launch-bounce fix subsequently passed all 19 CTest entries and the targeted Wayland task replacement tests on all six configurations. On Fedora, a separate edge-hover check failed once and passed on four repeats. [Per-desktop results](testing.md#post-release-desktop-checks) · [Bounce regression results](testing.md#bounce-during-task-replacement)
 
 ## Additional installations verified by the maintainer
 

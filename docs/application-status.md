@@ -1,7 +1,5 @@
 # Application status
 
-Branch: `feature/application-status`, based on accepted PR #7.
-
 ## Composition and KDE integration
 
 `TaskStatus.qml` binds one task identity to three independent installed KDE APIs:
@@ -77,16 +75,15 @@ Desktop acceptance on CachyOS / KWin Wayland:
    do not close prematurely and remain inside the available display.
 6. Apply/reopen settings, restart only the dock and verify all six values persist.
 
-The next planned branch covers behavior settings and the pinned/unpinned separator.
-Bounce follows later. Preview-triggered hiding of other windows requires separate
-investigation and is not implemented or represented as a working toggle here.
+The preview panel also supports highlighting the selected window on the desktop.
+[Desktop highlight on preview hover](window-previews.md#desktop-highlight-on-preview-hover)
 
 ### CachyOS installation follow-up
 
 See [testing.md](testing.md#cachyos-resource-loading-follow-up) for the Qt 6.12
 missing-resource report, isolated test resource bundle and tooltip lifetime fix.
-Failed tests stop installation; new audio controls cannot be assessed using the
-previous installed executable. Actual Qt 6.12/Plasma 6.8 acceptance remains pending.
+Failed tests stop installation. The [compatibility matrix](compatibility.md) lists
+the Plasma and Qt versions tested since that report.
 
 ### Modern Plasma applet module registration
 

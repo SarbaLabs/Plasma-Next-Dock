@@ -1,8 +1,5 @@
 # Application selection and external drops
 
-Branch: feature/external-drag-and-drop. Base main: b35d1c00f823f6cfc0245976480cba1634b3b48f,
-with PR #10's final hover/color fixes accepted by the maintainer.
-
 ## Architecture
 
 LauncherResolver queries installed KService applications through KApplicationTrader.
@@ -34,8 +31,9 @@ another selection until the drag leaves the panel, ends or is cancelled.
 The tooltip does not take ownership of the document drop. When a group exceeds
 the preview viewport, its edge zones scroll the cards during the drag.
 
-During an accepted document or launcher drag, the outer 28 logical pixels of an
-overflowing viewport scroll its contents toward that end while space remains.
+During an accepted drag, moving the pointer near either end of an overflowing
+application block scrolls that block while more entries remain. Each edge zone
+covers up to 28 logical pixels, capped at a quarter of the block's viewport.
 The viewport coordinate system follows the layout on all four edges. After each
 scroll step, hit testing updates the document target under a stationary pointer.
 Window activation and group preview dwell resume when scrolling stops. Launcher
@@ -52,18 +50,14 @@ The maintainer tested this branch over several days on CachyOS Wayland and confi
 all four delivered functions work as expected, without detected problems: application
 selection/search, external launcher pinning, document opening and drag-hover window
 activation. GitHub Actions run 43819877812 passed for implementation commit
-6dcf3dabf2b44af5b3c1fee0b2137832eb8c1816. PR #11 is ready for maintainer review/merge;
-no automatic merge is authorized. This final update changes documentation only.
-
-An overflowing dock scrolls an accepted external drag in either direction. The following checklist is retained for future
-regression checks; the general acceptance does not certify every source/output mix.
+6dcf3dabf2b44af5b3c1fee0b2137832eb8c1816.
 
 ## Manual regression checklist
 
 - Open the chooser; search by name/ID, use Down/Enter/Escape, pin, and repeat without
   duplicates. Confirm installed Flatpak application entries are included by KDE.
 - Drag installed applications from Dolphin and the KDE application launcher; test
-  insertion before/after pinned icons, all four edges and reversed layout.
+  insertion before/after pinned icons, all four edges and different positions of the pinned block.
 - Restart and check saved order; confirm non-manual sorting retains its setting.
 - Drag one/multiple documents onto a compatible launcher/running app; verify actual
   opening and that the original files are untouched. Test URL escaping/spaces.

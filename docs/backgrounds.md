@@ -38,8 +38,9 @@ unchanged and separate. Defaults reproduce the previous 10/12/10 geometry.
 For short task lists, the capsule now follows content plus the requested end
 padding rather than imposing the former 160-pixel minimum capsule length.
 
-AdaptiveLayout includes all three values in its resting/zoom budget. They scale
-down with icons when the output is crowded, without changing their saved values.
+AdaptiveLayout includes all three values in its resting and zoom budget.
+Opening more applications keeps the icons and spacing at their resting size.
+The pinned and unpinned blocks each scroll when they exhaust their allocation.
 The cross-axis drawing canvas includes both padding sides plus magnification
 headroom. Scroll limits include end padding. No animated geometry feeds back
 into the preferred size. Border thickness and radius remain logical pixels.
@@ -89,18 +90,8 @@ wallpaper blending, fractional scaling and Better Blur DX needs desktop testing.
 
 ## Manual acceptance on CachyOS
 
-Update the feature branch and use the existing installer:
-
-```bash
-cd ~/git/Plasma-Next-Dock
-git fetch origin
-git switch --track origin/feature/capsule-backgrounds
-./install.sh
-```
-
-If the local branch already exists, switch to it and run git pull --ff-only before
-./install.sh. Quit and restart only Plasma Next Dock to load the new executable.
-Do not restart Plasma Shell or install the old plasmoid's native plugin.
+Build the revision under test and relaunch Plasma Next Dock.
+[Source installation and updates](installation.md#install-or-update-from-source)
 
 1. Existing installation: Solid, saved radius, indicator modes and glow stay as
    configured. Open settings, cancel changes, apply changes, restart and check
@@ -108,7 +99,7 @@ Do not restart Plasma Shell or install the old plasmoid's native plugin.
 2. Cycle all three backgrounds. Toggle system blur in each and check theme colors, tint opacity, contour width/color, and theme/custom border switching.
 3. With system blur enabled, use radius 0, 5, 10, 20 and a value above half
    the capsule thickness. Check corners, border, gloss and glow on all four edges,
-   including small adaptive icons, magnification, scrolling and fractional scale.
+   including small configured icons, magnification, scrolling and fractional scale.
 4. Hide/recall at least 20 times, with pointer outside the capsule where possible;
    move/minimize overlapping windows using the keyboard. Test rapid animation
    reversals and a window touching only the capsule.
@@ -130,17 +121,17 @@ The maintainer accepted the backgrounds but reported no visible effect from the
 three contrast-related controls. These controls and requests are removed rather
 than promising effects the tested compositor does not provide. Tint opacity remains.
 Check border 0/1/3 px, custom/theme colors, and independent 0/default/large spacing
-and padding on all four edges. Repeat adaptive shrink/recovery and overflow scroll,
+and padding on all four edges. Repeat application block overflow and recovery,
 magnification, indicator alignment, glow clipping, previews and dodge.
 
 ## Hover controls
 
-Position and appearance now exposes Blast radius (neighbor icons), 0–8, and
+Icons and animations exposes Blast radius (neighbor icons), 0–8, and
 Hover lift (px), 0–64. Defaults are 2 and 0, preserving the previous appearance.
 Try radius 2 and lift 6 for the requested example. Lift points into the desktop
-on every edge, scales down with adaptive icons, and leaves the capsule/indicators
-stationary across its thickness. Larger radii reserve more length for neighboring
-zoom, so a crowded dock may shrink sooner. Check 100% magnification with lift,
+on every edge and leaves the capsule and indicators stationary across the dock's
+thickness. Larger radii spread magnification over more eligible neighbors.
+Overflowing application blocks scroll at the configured icon size. Check 100% magnification with lift,
 zero radius/lift, large radii, four edges, scrolling, previews and rapid pointer
 movement. These remain desktop acceptance items.
 

@@ -15,9 +15,13 @@ Plasma Next Dock is a standalone, customizable dock for launching applications a
 
 ## Modules
 
-Pinned applications form the core of each dock. In **Configure Plasma Next Dock → Modules**, arrange modules, pinned launchers and separators in three zones. Each module has its own visibility button. The dock includes an applications menu, running unpinned applications, folder shortcuts, Trash and removable media. For example, put the applications menu on the left and keep folders and Trash within reach on the right.
+On the `main` branch, **Configure Plasma Next Dock → Modules** lets you arrange items in three zones. For example, keep the applications menu on the left, pinned launchers in the center, and folders, Trash and removable media on the right. You can move the pinned block to any zone. If pinned or unpinned applications run out of room, scroll over that block. The icons keep their resting size and the other blocks stay in place.
 
-![Module settings with three stacked placement zones](docs/images/module-layout.png)
+![The Modules editor with a separator between pinned and unpinned applications in the center zone](docs/images/module-layout.png)
+
+The visibility button beside a module lets you disable it and keep its place. Use its effects button to switch magnification and lift on or off together, or to hide its indicators. Add a separator wherever you want a visual break, then choose its mark, color and spacing. [Guide to arranging modules](docs/using-the-dock.md#arrange-and-use-modules)
+
+**Removable media** gives you access to USB drives, optical discs and attached ISO images. When an ISO appears as a virtual disc in Dolphin, choose **Eject** in its dock menu to detach it and keep the image file.
 
 You can write your own module in QML. Start with the working counter example, change the icon or action, then install it for your user and restart the dock. [Module authoring guide](docs/modules.md) · [Example module](examples/modules/org.example.counter)
 
@@ -34,6 +38,8 @@ git clone --branch v1.00.00 https://github.com/SarbaLabs/Plasma-Next-Dock.git
 cd Plasma-Next-Dock
 ./install.sh
 ```
+
+For the three-zone editor, customizable separators and removable-media updates shown here, build the development branch. In the clone command above, replace `--branch v1.00.00` with `--branch main`. If you already have a checkout, follow the [branch-switching instructions](docs/installation.md#build-the-development-branch).
 
 If dependencies are missing, the installer stops and prints the command for your distribution. Run that command, then run `./install.sh` again. The script builds the dock, runs its tests and installs it under `~/.local`.
 

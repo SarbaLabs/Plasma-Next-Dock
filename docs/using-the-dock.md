@@ -10,6 +10,8 @@ Use the dock selector and **Add dock** to create another profile. Each profile h
 
 ## Arrange and use modules
 
+This section describes the module editor on `main`. For the layout shipped in 1.00.00, see the [guide for that release](https://github.com/SarbaLabs/Plasma-Next-Dock/blob/v1.00.00/docs/using-the-dock.md).
+
 Open **Modules** to arrange three zones: **Left / Top**, **Center** and **Right / Bottom**. Drag items within or between zones. Read the list from top to bottom to get the physical order along the dock, including in the last zone. Compact docks keep the three zones together. Extended docks place them at the two ends and in the center.
 
 Use the effects button beside a module, or right-click its dock icon and choose **Module appearance…**. You can turn off magnification and lift together, and hide the dock indicators independently. Removable volumes keep their green (mounted) or red (unmounted) dot.
@@ -19,6 +21,8 @@ Use the visibility button to disable a module in place or enable it again. Pinne
 Use the gear next to a separator to choose **Bar**, **Dash**, **Dot**, **Dotted** or **Invisible**. A dash runs along the dock. Dotted draws three round dots in the same direction as the bar. The marks align with the center of the resting icons, including their offset in Free mode.
 
 Choose a system color to follow the desktop theme, or pick a fixed color. **Thickness** controls the bar or dash and **Diameter** controls the dots. The maximum depends on the available room. The dotted style always leaves a gap between its three dots. **Separator space** independently sets the distance between neighboring blocks, even for an invisible separator. Leave it at **Default** for the usual spacing or set it to 1–256 logical pixels. Enter 0 in either size field to restore its default.
+
+![Separator settings with Dotted style, a 6 px dot diameter, the system highlight color and 24 px of space](images/separator-settings.png)
 
 - **Applications menu.** Browse categories and subfolders, search, or keep frequently used applications in Favorites. Drag favorites to reorder them or drag an application onto the dock to pin it.
 - **Unpinned applications.** Show running applications that have no launcher on this dock. Configure sorting from the module’s context menu. Drag one of its applications into the pinned area to keep it.
@@ -48,5 +52,9 @@ The Plasma launcher shortcut (normally **Meta**) opens the dock’s Applications
 ## Explore the appearance settings
 
 Use **Appearance** to choose the background, tint, blur, border and corner radii. In **Free** mode you can set the capsule thickness independently of the icons. **Extend the Dock** stretches the background along the selected edge. **Icons and animations** controls magnification, hover lift, spacing and icon colors. Use **Indicators** to distinguish running and active windows.
+
+On a compact dock, the capsule grows as icons magnify. It keeps a steady length
+as the pointer moves between neighboring icons that magnify, then contracts when
+the pointer leaves them or reaches a module with magnification switched off.
 
 [Capsule backgrounds](backgrounds.md) · [Indicators](indicators.md) · [Task behavior](behavior.md) · [Audio and media controls](application-status.md)
