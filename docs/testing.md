@@ -1821,3 +1821,9 @@ used a temporary profile, the five bundled modules' English names, and a
 dotted separator between pinned and unpinned applications. Opening the
 separator's settings from its row produced the dialog shown in the
 [dock guide](using-the-dock.md#arrange-and-use-modules).
+
+The [README appearance examples](../README.md#customize-the-dock) use the
+dock's QML view in the same Wayland session, with demonstration entries and
+a plain illustrated background. All three captures use 38 px resting icons.
+The compact capsule and the thin shelf are shown on a 526 px wide canvas.
+The extended example uses a 744 px canvas with an 8 px margin on each side.

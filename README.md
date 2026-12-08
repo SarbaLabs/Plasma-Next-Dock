@@ -11,7 +11,22 @@ Plasma Next Dock is a standalone, customizable dock for launching applications a
 - **Give each screen its own dock.** Keep a compact launcher on your laptop and a full-width bar on an external display. Each dock remembers its edge, launchers, modules and appearance.
 - **Choose how windows meet the dock.** Reserve space for it, hide it automatically, or let it move out of the way when a window overlaps it.
 - **Work with files and windows.** Drag a document onto an application to open it. Hover over a group of windows while dragging to choose the window where you want to drop it.
-- **Shape the dock around your icons.** Choose a solid, gradient or Liquid Glass background, add system blur, adjust each corner, or make the capsule thin enough for the icons to extend beyond it.
+
+## Customize the dock
+
+**A dock that meets the screen edge.** In **Position and visibility**, set the gap from the bottom edge to 0 px. In **Appearance → Corners and border**, unlink the four corners. This example uses 16 px for the upper corners and −15 px for the lower ones. The lower corners curve outward where the dock meets the screen.
+
+![A compact dark dock whose lower corners flare outward to meet the bottom edge](docs/images/dock-edge.png)
+
+**Icons above a thin shelf.** Choose **Free** mode in **Appearance** to size the background independently of the icons. Here, 38 px icons sit above an 11 px gradient capsule with a 12 px icon offset. The two peach-colored dotted separators line up with the icons.
+
+![Full-size icons and peach dotted separators above a thin teal shelf](docs/images/dock-shelf.png)
+
+**A bar across the screen.** Enable **Extend the dock** in **Appearance**, then arrange the three zones in **Modules**. This example uses Liquid Glass with an 8 px outer margin, the applications menu on the left, pinned launchers in the center, and Downloads and Trash on the right.
+
+![An extended rounded bar with the menu at one end, five launchers in the middle, and Downloads and Trash at the other end](docs/images/dock-extended.png)
+
+You can also match the background and border to your KDE color scheme, blur the desktop behind the dock, or give the capsule and icons separate shadows. Under **Icons and animations**, you can keep the original icon colors, switch to grayscale or tint the grayscale icons. [Appearance settings in the dock guide](docs/using-the-dock.md#explore-the-appearance-settings)
 
 ## Modules
 
