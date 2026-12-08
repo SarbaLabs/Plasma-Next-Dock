@@ -1708,3 +1708,23 @@ whose QML context had become invalid. Three more cycles each added one
 exception while KCalc was open and none on closing it. The dock stayed active
 and the isolated bounce lifecycle and row replacement tests passed. This gives
 a repeatable desktop case for the invalid-context symptom also seen on the LTS.
+
+### Fedora KDE 45
+
+On 8 December 2026 the existing checkout advanced from `5964aa5` to
+`b249e7a`. Plasma/KWin 6.8.1 ran a Wayland session with Mesa llvmpipe and
+Qt 6.11.2. The source installer passed all 19 CTest entries and updated the
+user installation. All 70 tracked QML files in the dock, modules and tests
+parsed with Fedora's Qt tools. Staged installation succeeded, and the
+installed binary loaded all five bundled modules individually.
+
+Wayland checks passed for separators and wheel input on all four edges,
+independent scrolling of the two application blocks, and hover magnification
+at reach 8 with 12 icons. Captures showed the three separate orange dots in
+both orientations and an 8 px diameter in the French settings dialog.
+
+With launch bounce enabled in the existing profile, two KCalc open/close cycles
+before the update and four after it produced no TaskBounce exceptions in the
+running dock's journal. Both restarts of the updated dock and the isolated
+bounce tests also passed. The Kubuntu 26.10 exception remains reproducible on
+that VM; this Fedora run did not establish a cause.
