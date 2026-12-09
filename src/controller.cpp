@@ -332,7 +332,7 @@ void DockController::updatePopupSurface(QQuickItem *item, const QList<qreal> &co
         input = {};
         for (const auto &rect : hitRects) input |= item->mapRectToScene(rect.toRectF()).toAlignedRect();
     }
-    if (keyboardMenu && m_pointerWindow) {
+    if (keyboardMenu && !window->property("dockDocumentDrag").toBool() && m_pointerWindow) {
         // Outside clicks dismiss the menu; dock icons remain directly reachable.
         const QPoint offset = window->mapFromGlobal(m_pointerWindow->mapToGlobal(QPoint()));
         input |= QRegion(QRect(QPoint(), window->size())) - m_lastInput.translated(offset);

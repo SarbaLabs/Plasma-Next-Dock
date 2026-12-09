@@ -90,7 +90,7 @@ Controls.Popup {
     Connections {
         target: typeof dockModules === "undefined" ? null : dockModules
         function onEntriesChanged() {
-            if (popup.visible && !dockModules.entries.some(e => e.moduleId === popup.moduleId && e.id === popup.currentEntry?.id && e.popup)) popup.close();
+            if (popup.visible && popup.moduleId !== "#pinned" && !dockModules.entries.some(e => e.moduleId === popup.moduleId && e.id === popup.currentEntry?.id && e.popup)) popup.close();
         }
     }
     background: Item {
