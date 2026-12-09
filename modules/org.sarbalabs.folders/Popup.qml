@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls as Controls
 import org.kde.kirigami as Kirigami
 import "native" as Native
@@ -111,34 +112,52 @@ Item {
                     source: fanButton.last ? "document-open-folder" : fanButton.file?.icon || "unknown"
                 }
                 Item {
-                    id: tag
-                    x: root.side ? icon.width + fanButton.gap : 0
+                    id: captionLayer
+                    // Capture enough transparent space for the exterior border and shadow.
+                    // Only tilted captions get a filtered, double-resolution texture.
+                    readonly property int inkMargin: (root.popupHost?.host?.dockShadowPad ?? 0)
+                        + (dockOptions.borderWidth ?? 1) + 2
+                    x: (root.side ? icon.width + fanButton.gap : 0) - inkMargin
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(fanButton.labelLimit, captionText.implicitWidth + 12)
-                    height: captionText.implicitHeight + 4
-                    Loader {
-                        anchors.fill: parent
-                        sourceComponent: root.popupHost?.fanLabelBackground ?? null
+                    width: tag.width + 2 * inkMargin
+                    height: tag.height + 2 * inkMargin
+                    layer.enabled: fanButton.index > 0 && GraphicsInfo.api !== GraphicsInfo.Software
+                    layer.textureSize: Qt.size(Math.ceil(width * 2 * Screen.devicePixelRatio),
+                                               Math.ceil(height * 2 * Screen.devicePixelRatio))
+                    layer.smooth: true
+                    layer.mipmap: true
+                    Item {
+                        id: tag
+                        anchors.centerIn: parent
+                        width: Math.min(fanButton.labelLimit, captionText.implicitWidth + 12)
+                        height: captionText.implicitHeight + 4
+                        Loader {
+                            anchors.fill: parent
+                            sourceComponent: root.popupHost?.fanLabelBackground ?? null
+                        }
+                        Rectangle {
+                            anchors.fill: parent
+                            visible: fanButton.hovered || fanButton.activeFocus
+                            antialiasing: true
+                            color: "transparent"
+                            radius: 4
+                            border.color: Kirigami.Theme.highlightColor
+                            border.width: 1
+                        }
+                        Controls.Label {
+                            id: captionText
+                            renderType: captionLayer.layer.enabled
+                                ? Text.CurveRendering : Text.NativeRendering
+                            anchors.fill: parent
+                            anchors.leftMargin: 6
+                            anchors.rightMargin: 6
+                            text: fanButton.last ? root.more : fanButton.file?.name || ""
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideMiddle
+                        }
+                        onWidthChanged: Qt.callLater(root.shapeChanged)
+                        onHeightChanged: Qt.callLater(root.shapeChanged)
                     }
-                    Rectangle {
-                        anchors.fill: parent
-                        visible: fanButton.hovered || fanButton.activeFocus
-                        color: "transparent"
-                        radius: 4
-                        border.color: Kirigami.Theme.highlightColor
-                        border.width: 1
-                    }
-                    Controls.Label {
-                        id: captionText
-                        anchors.fill: parent
-                        anchors.leftMargin: 6
-                        anchors.rightMargin: 6
-                        text: fanButton.last ? root.more : fanButton.file?.name || ""
-                        verticalAlignment: Text.AlignVCenter
-                        elide: Text.ElideMiddle
-                    }
-                    onWidthChanged: Qt.callLater(root.shapeChanged)
-                    onHeightChanged: Qt.callLater(root.shapeChanged)
                 }
             }
             onClicked: root.openEntry(index)
