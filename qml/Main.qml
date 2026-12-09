@@ -164,19 +164,19 @@ Item {
     // between the initial grab and release. Never retarget a replacement row.
     readonly property bool draggingUsbVolume: dragging && draggedModuleEntry?.moduleId === "org.sarbalabs.usb"
     readonly property string trashAction: {
-        if (!dragging || !externalDrop.hasTrash) return "";
+        if (!dragging || !draggedModuleEntry || shortcutDrag || !externalDrop.hasTrash) return "";
         const slot = repeater.slotAt(dragIndex);
-        if (!draggedModuleEntry)
-            return slot?.pinned && slot.launchKey === draggedLauncher ? "unpin" : "";
         const entry = slot?.entry;
         return entry?.id === draggedModuleEntry.id && entry.moduleId === draggedModuleEntry.moduleId
             && entry.trashDropAction === draggedModuleEntry.trashDropAction
             ? moduleTrashAction(entry) : "";
     }
     function moduleTrashAction(entry) {
-        if (!entry || entry.enabled === false) return "";
-        const action = entry.trashDropAction;
-        return action && entry.actions?.some(item => item.id === action && item.enabled !== false) ? action : "";
+        const action = entry?.trashDropAction;
+        return action && actionAvailable(entry, action) ? action : "";
+    }
+    function actionAvailable(entry, action) {
+        return entry?.enabled !== false && entry?.actions?.some(item => item.id === action && item.enabled !== false);
     }
     readonly property int tooltipLocation: [PlasmaCore.Types.BottomEdge, PlasmaCore.Types.TopEdge,
         PlasmaCore.Types.LeftEdge, PlasmaCore.Types.RightEdge][dockOptions.edge]
@@ -300,7 +300,7 @@ Item {
         if (outside && removalArmed) {
             if (!source && moving?.pinned && moving.launchKey === draggedLauncher) action = "unpin";
             else if (source && moving?.entry?.moduleId === source.moduleId && moving.entry.id === source.id
-                     && moduleTrashAction(moving.entry) === "remove") action = "remove";
+                     && actionAvailable(moving.entry, "remove")) action = "remove";
         }
         setShortcutOutside(false);
         trashDropRow = -1;
@@ -310,7 +310,7 @@ Item {
             if (source) dockModules.trigger(source.moduleId, source.id, action);
             else if (taskSource.item.pinned(draggedLauncher))
                 taskSource.item.togglePinned(draggedLauncher);
-        } else if (commit && !outside && from !== to && target && moving) {
+        } else if (commit && !outside && !atTrash && from !== to && target && moving) {
             if (source && moving.entry?.id === source.id && moving.entry.moduleId === source.moduleId
                 && target.entry?.moduleId === source.moduleId && target.entry.reorderable)
                 dockModules.moveEntry(source.moduleId, source.id, target.entry.id);
@@ -914,10 +914,8 @@ Item {
                                     shadowEnabled: root.iconShadowEnabled
                                     highlighted: icon.active || (!!root.trashAction && root.trashDropRow === slot.index)
                                     iconSource: {
-                                        if (slot.entry?.moduleId === "org.sarbalabs.trash") {
-                                            if (root.draggingUsbVolume) return "media-eject";
-                                            if (root.trashAction) return "window-unpin";
-                                        }
+                                        if (slot.entry?.moduleId === "org.sarbalabs.trash" && root.draggingUsbVolume)
+                                            return "media-eject";
                                         return slot.entry?.icon || slot.model.decoration;
                                     }
                                     paletteSource: dockPalette
@@ -1105,7 +1103,7 @@ Item {
         onActiveTranslationChanged: {
             if (!active || !root.dragging) return;
             const p = root.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y);
-            root.trashDropRow = root.trashAction ? root.trashAt(p) : -1;
+            root.trashDropRow = externalDrop.hasTrash && (root.shortcutDrag || root.trashAction) ? root.trashAt(p) : -1;
             root.setShortcutOutside(root.shortcutDrag && root.trashDropRow < 0 && !dockController.insideDragRegion(p));
             if (root.shortcutOutside || root.trashDropRow >= 0 || (root.draggedModuleEntry ? !root.draggedModuleEntry.reorderable : dockOptions.taskSort)) {
                 root.dragDestination = root.dragIndex;

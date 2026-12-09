@@ -25,12 +25,12 @@ Choose a system color to follow the desktop theme, or pick a fixed color. **Thic
 - **Applications menu.** Browse categories and subfolders, search, or keep frequently used applications in Favorites. Drag favorites to reorder them or drag an application onto the dock to pin it.
 - **Unpinned applications.** Show running applications that have no launcher on this dock. Configure sorting from the module’s context menu. Drag one of its applications into the pinned area to keep it.
 - **Folders.** Add a directory from Dolphin. Drop files on an existing folder shortcut to copy them into it. To insert a new folder shortcut at a specific position, hold the dragged folder over the dock for two seconds, then drop it in the gap. In manual sort mode, you can reorder shortcuts on the dock.
-- **Trash.** Drop external files here to move them to Trash. Dragging a pinned launcher or a folder shortcut from the dock onto Trash removes the shortcut.
+- **Trash.** Drop external files here to move them to Trash.
 - **Removable media.** USB sticks and external disks show one entry per usable volume, with its mount state. Inserted optical discs use a disc icon. On a mounted data disc, **Unmount** leaves it in the drive and **Eject** asks KDE to unmount it and open the tray. An attached ISO image also appears as a disc. **Unmount** closes its filesystem. **Eject** detaches the image from the system and leaves the ISO file on disk. A disc without a filesystem has no mount action or mount indicator. Drag a mounted volume onto Trash to unmount it. For an unmounted volume, the dock offers safe removal when the device is eligible.
 
 ## Switch windows and drop documents
 
-To unpin an application or folder shortcut, drag it out of the dock. The other icons close the gap immediately. Hold it outside for one second, then release when **Unpin** appears. Releasing early or dragging it back inside keeps the shortcut. The Trash drop target also remains available. For removable media, drop the volume on Trash to unmount or eject it.
+To unpin an application or folder shortcut, drag it out of the dock. The other icons close the gap immediately. Hold it outside for one second, then release when **Unpin** appears. Releasing early or dragging it back inside keeps the shortcut. For removable media, drop the volume on Trash to unmount or eject it.
 
 Hover over a running application to see window previews. When dragging a document over a group, pause to open the previews, then hover over the window you want to bring forward. Move into that window to continue the drop. Dropping directly on the application icon opens the document with that application.
 

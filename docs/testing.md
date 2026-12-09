@@ -1852,3 +1852,10 @@ release, neighbor spacing and in-dock reordering. All 19 CTest entries passed
 on CachyOS, and the gesture cases were rerun after handling a drag that starts
 with a single movement across the boundary. The staged install and bytecode
 compilation of all 72 tracked QML files passed.
+
+After the maintainer validated drag-out, a second live check on CachyOS used
+a temporary dock with Trash enabled. Dropping a pinned launcher and a folder
+shortcut on Trash preserved both shortcuts and their order. Dragging that folder
+out for one second removed its shortcut and preserved its directory. The Qt
+Quick suite also checks the two shortcut drops and the dispatch of unmount
+and eject actions using simulated media entries. All 19 CTest entries passed.

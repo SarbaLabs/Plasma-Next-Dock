@@ -47,6 +47,7 @@ The [development history](development-history.md) includes the original PR notes
 
 ### Drag shortcuts out of the dock
 
-Maintainer trial on CachyOS: dragging a pinned application or folder outside
-previews its removal, then enables unpinning after one second. The Trash
-gesture remains available during the trial.
+Validated on CachyOS. Dragging a pinned application or folder outside the dock
+closes the gap immediately and enables unpinning after one second. This
+replaces shortcut removal via Trash. Removable media retain their Trash
+actions for unmount and eject.
