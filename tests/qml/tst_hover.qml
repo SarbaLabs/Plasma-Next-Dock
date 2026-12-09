@@ -159,6 +159,52 @@ TestCase {
         tryCompare(source, "status", Loader.Ready);
         mouseMove(testCase, 700, 250);
     }
+    function test_dragOutside_data() {
+        return [{tag: "early release", arm: false, returnInside: false},
+                {tag: "reenter", arm: true, returnInside: true},
+                {tag: "unpin", arm: true, returnInside: false}];
+    }
+    function test_dragOutside(data) {
+        const panel = dock.item;
+        const source = findChild(panel, "taskSourceLoader");
+        const handler = findChild(panel, "reorderHandler");
+        source.source = Qt.resolvedUrl("MovableTasks.qml");
+        tryCompare(source, "status", Loader.Ready);
+        handler.enabled = true;
+        try {
+            wait(150); // Let the fixture replace all five demonstration delegates.
+            const item = findChild(panel, "task1");
+            const neighbor = findChild(panel, "task2");
+            const first = findChild(panel, "task0");
+            const distance = () => neighbor.x - first.x;
+            const full = distance();
+            const icon = findChild(panel, "icon1");
+            const p = icon.mapToItem(panel, icon.width / 2, icon.height / 2);
+            mousePress(panel, p.x, p.y);
+            mouseMove(panel, p.x + 22, p.y, 20);
+            mouseMove(panel, p.x, panel.height + 70, 20);
+            tryCompare(panel, "shortcutOutside", true);
+            verify(!item.visible);
+            verify(distance() <= full - panel.base, "remaining=" + distance() + " initial=" + full + " base=" + panel.base + " source=" + panel.dragIndex);
+            compare(source.item.removed, "");
+            if (data.arm) tryCompare(panel, "removalArmed", true, 1800);
+            if (data.returnInside) {
+                mouseMove(panel, p.x, p.y, 20);
+                tryCompare(panel, "shortcutOutside", false);
+                verify(item.visible);
+                compare(distance(), full);
+            }
+            mouseRelease(panel, p.x, data.returnInside ? p.y : panel.height + 70);
+            compare(source.item.removed, data.arm && !data.returnInside ? "applications:two.desktop" : "");
+            verify(!panel.dragging);
+        } finally {
+            panel.finishDrag();
+            handler.enabled = false;
+            source.source = "qrc:/qml/DemoTasks.qml";
+            tryCompare(source, "status", Loader.Ready);
+            mouseMove(testCase, 700, 250);
+        }
+    }
     function test_rightClickMenu() {
         tryCompare(dock, "status", Loader.Ready);
         const icon = findChild(dock.item, "icon0");

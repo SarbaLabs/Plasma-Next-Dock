@@ -18,6 +18,11 @@ class DockController : public QObject
     Q_PROPERTY(bool edgeAvailable READ edgeAvailable WRITE setEdgeAvailable NOTIFY stateChanged)
 public:
     explicit DockController(QQuickWindow *window = nullptr, QObject *parent = nullptr);
+    ~DockController() override;
+    Q_INVOKABLE void captureDragRegion() { m_dragRegion = m_lastInput; }
+    Q_INVOKABLE bool insideDragRegion(QPointF position) const;
+    Q_INVOKABLE void showShortcutCursor(const QVariant &decoration, const QString &label);
+    Q_INVOKABLE void clearShortcutCursor();
     QAbstractItemModel *model() const { return m_model; }
     void setModel(QAbstractItemModel *model);
     bool pointerHovered() const { return m_pointerHovered; }
@@ -76,4 +81,6 @@ private:
     bool m_hideRequested = false;
     bool m_queued = false;
     QRegion m_lastInput;
+    QRegion m_dragRegion;
+    bool m_shortcutCursor = false;
 };

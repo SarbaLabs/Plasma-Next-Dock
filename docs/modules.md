@@ -143,11 +143,10 @@ entry. KIO lists the shared `trash:/` location and reports additions and removal
 including hidden items. The package selects a theme icon and delegates opening,
 trashing, emptying, confirmations and errors to KDE.
 
-For internal drags, an entry may set `trashDropAction` to the ID of its
-shortcut, volume or drive action. The host dispatches the action while
-the entry and its matching action are enabled. The Trash icon switches to
-`media-eject` for USB volumes or `window-unpin` for shortcut removal. On drop
-the source module handles its own action.
+For internal drags, an entry may set `trashDropAction` to the ID of an action.
+On drop, the host dispatches it to the source module if the entry and the
+matching action are still enabled. For removable media the Trash icon switches
+to `media-eject`. Application and folder shortcuts use the drag-out gesture.
 
 A module entry can declare `localFileMove: true` alongside `acceptsDocuments`.
 The dock negotiates a move for that entry only when the source offers a move and

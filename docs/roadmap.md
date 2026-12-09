@@ -44,3 +44,10 @@ The [1.01.00 release notes and source archives](https://github.com/SarbaLabs/Pla
 An AUR submission is deferred.
 
 The [development history](development-history.md) includes the original PR notes and the [indicator parity checklist](development-history.md#final-version-parity-requirement).
+
+### Drag shortcuts out of the dock
+
+Validated on CachyOS. Dragging a pinned application or folder outside the dock
+closes the gap immediately and enables unpinning after one second. This
+replaces shortcut removal via Trash. Removable media retain their Trash
+actions for unmount and eject.

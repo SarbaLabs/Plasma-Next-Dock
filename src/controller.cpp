@@ -2,6 +2,11 @@
 #include "controller.h"
 #include "backgroundeffects.h"
 #include <QMouseEvent>
+#include <QGuiApplication>
+#include <QIcon>
+#include <QPainter>
+#include <QPalette>
+#include <QFileInfo>
 #include <QEnterEvent>
 #include <QtMath>
 
@@ -12,6 +17,60 @@ DockController::DockController(QQuickWindow *window, QObject *parent)
     m_leaveTimer.setInterval(180);
     connect(&m_leaveTimer, &QTimer::timeout, this, &DockController::evaluate);
 }
+DockController::~DockController()
+{
+    clearShortcutCursor();
+}
+
+bool DockController::insideDragRegion(QPointF position) const
+{
+    return m_dragRegion.contains(QPoint(qFloor(position.x()), qFloor(position.y())));
+}
+
+// An internal pointer grab keeps its cursor over other Wayland clients without
+// offering them a file or starting a native drag-and-drop transaction.
+void DockController::showShortcutCursor(const QVariant &decoration, const QString &label)
+{
+    QIcon icon = qvariant_cast<QIcon>(decoration);
+    if (icon.isNull()) {
+        const QString name = decoration.toString();
+        icon = QFileInfo(name).isAbsolute() ? QIcon(name) : QIcon::fromTheme(name);
+    }
+    if (icon.isNull()) icon = QIcon::fromTheme(QStringLiteral("application-x-executable"));
+    const QFont font = QGuiApplication::font();
+    const QFontMetrics metrics(font);
+    const QRect badge(8, 32, metrics.horizontalAdvance(label) + 12, metrics.height() + 4);
+    const QSize size = label.isEmpty() ? QSize(32, 32) : QSize(qMax(32, badge.x() + badge.width()), badge.y() + badge.height());
+    const qreal scale = m_pointerWindow ? m_pointerWindow->devicePixelRatio() : 1;
+    QPixmap image(size * scale);
+    image.setDevicePixelRatio(scale);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    icon.paint(&painter, QRect(0, 0, 32, 32));
+    if (!label.isEmpty()) {
+        const auto palette = QGuiApplication::palette();
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setBrush(palette.toolTipBase());
+        painter.setPen(Qt::NoPen);
+        painter.drawRoundedRect(badge, 4, 4);
+        painter.setPen(palette.toolTipText().color());
+        painter.setFont(font);
+        painter.drawText(badge, Qt::AlignCenter, label);
+    }
+    painter.end();
+    const QCursor cursor(image, 8, 8);
+    if (m_shortcutCursor) QGuiApplication::changeOverrideCursor(cursor);
+    else QGuiApplication::setOverrideCursor(cursor);
+    m_shortcutCursor = true;
+}
+
+void DockController::clearShortcutCursor()
+{
+    if (!m_shortcutCursor) return;
+    QGuiApplication::restoreOverrideCursor();
+    m_shortcutCursor = false;
+}
+
 // Observe window events before Qt Quick routes hover through moving tooltip/icon
 // items. Never grab or consume input, and never query the global cursor in a timer.
 void DockController::setPointerTarget(QQuickItem *target)
