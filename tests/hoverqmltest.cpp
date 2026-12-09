@@ -107,7 +107,7 @@ public:
         return true;
     }
     Q_INVOKABLE QUrl folderPreviewFixture() {
-        const auto path = environment.filePath("preview");
+        const auto path = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/preview");
         if (!QDir().mkpath(path)) return {};
         for (int i = 0; i < 40; ++i) {
             QFile file(path + QStringLiteral("/item-%1.txt").arg(i));
