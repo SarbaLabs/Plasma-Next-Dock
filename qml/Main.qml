@@ -914,6 +914,9 @@ Item {
                                     shadowEnabled: root.iconShadowEnabled
                                     highlighted: icon.active || (!!root.trashAction && root.trashDropRow === slot.index)
                                     iconSource: {
+                                        if (slot.entry?.moduleId === "org.sarbalabs.folders" && modulePopup.item?.visible
+                                            && modulePopup.item.currentEntry?.id === slot.entry.id)
+                                            return ["go-bottom-symbolic", "go-top-symbolic", "go-first-symbolic", "go-last-symbolic"][dockOptions.edge];
                                         if (slot.entry?.moduleId === "org.sarbalabs.trash" && root.draggingUsbVolume)
                                             return "media-eject";
                                         return slot.entry?.icon || slot.model.decoration;

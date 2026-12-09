@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+#include "foldercontents.h"
+#include <KIO/ApplicationLauncherJob>
+#include <KService>
 #include <QQmlExtensionPlugin>
 #include <qqml.h>
 #include <QFileSystemWatcher>
@@ -77,6 +80,24 @@ public:
         job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
         job->start();
     }
+    Q_INVOKABLE void openItem(const QUrl &url)
+    {
+        if (!url.isLocalFile() || !QFileInfo::exists(url.toLocalFile())) return;
+        auto *job = new KIO::OpenUrlJob(url);
+        job->setRunExecutables(false);
+        job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
+        job->start();
+    }
+    Q_INVOKABLE void openInDolphin(const QUrl &url)
+    {
+        if (directory(url).isEmpty()) return;
+        const auto dolphin = KService::serviceByDesktopName(QStringLiteral("org.kde.dolphin"));
+        if (!dolphin) { open(url); return; }
+        auto *job = new KIO::ApplicationLauncherJob(dolphin);
+        job->setUrls({url});
+        job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
+        job->start();
+    }
     Q_INVOKABLE void copy(const QList<QUrl> &urls, const QUrl &destination)
     {
         if (urls.isEmpty() || directory(destination).isEmpty()) return;
@@ -116,7 +137,7 @@ class FolderPlugin : public QQmlExtensionPlugin
     Q_OBJECT
     Q_PLUGIN_METADATA(IID QQmlExtensionInterface_iid)
 public:
-    void registerTypes(const char *uri) override { qmlRegisterType<FolderTools>(uri, 1, 0, "FolderTools"); }
+    void registerTypes(const char *uri) override { qmlRegisterType<FolderContents>(uri, 1, 0, "FolderContents"); qmlRegisterType<FolderTools>(uri, 1, 0, "FolderTools"); }
 };
 
 #include "foldertools.moc"

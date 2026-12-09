@@ -132,6 +132,13 @@ Controls.ApplicationWindow {
                     Controls.ToolTip.text: row.modelData.path
                     HoverHandler { id: folderHover }
                 }
+                Controls.ComboBox {
+                    model: folders.views
+                    textRole: "text"
+                    currentIndex: folders.views.findIndex(v => v.id === row.modelData.view)
+                    Accessible.name: i18n("View contents as")
+                    onActivated: index => folders.updateShortcut(row.modelData.url, {view: folders.views[index].id})
+                }
                 IconButton { visible: folders.manual; enabled: row.index > 0; icon.name: "go-up"; text: i18n("Up"); onClicked: folders.move(row.modelData.url, row.index - 1) }
                 IconButton { visible: folders.manual; enabled: row.index + 1 < view.count; icon.name: "go-down"; text: i18n("Down"); onClicked: folders.move(row.modelData.url, row.index + 1) }
                 IconButton { icon.name: "document-edit"; text: i18n("Choose an icon…"); onClicked: folders.chooseIcon(row.modelData.url, row.modelData.icon) }

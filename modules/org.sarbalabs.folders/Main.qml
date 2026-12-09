@@ -9,9 +9,10 @@ DockModule {
         onEdited: options => provider.preferencesEdited(options)
     }
     entries: folders.rows.map(row => ({
-        id: row.url, name: row.name, icon: row.icon, acceptsDocuments: row.available, reorderable: folders.manual,
+        id: row.url, popup: row.available, view: row.view, name: row.name, icon: row.icon, acceptsDocuments: row.available, reorderable: folders.manual,
         actions: [
             {id: "open", text: i18n("Open folder"), enabled: row.available},
+            {text: i18n("View contents as"), children: folders.views.map(v => ({id: "view-" + v.id, text: v.text, checked: row.view === v.id}))},
             {id: "icon", text: i18n("Choose an icon…")},
             {id: "reset", text: i18n("Restore original icon"), enabled: row.custom},
             {id: "remove", text: i18n("Remove folder shortcut")}
@@ -25,7 +26,8 @@ DockModule {
     onActionTriggered: (entryId, actionId) => {
         const row = folders.rows.find(item => item.url === entryId);
         if (!row) return;
-        if (actionId === "icon") folders.chooseIcon(entryId, row.icon);
+        if (actionId.startsWith("view-")) folders.updateShortcut(entryId, {view: actionId.slice(5)});
+        else if (actionId === "icon") folders.chooseIcon(entryId, row.icon);
         else if (actionId === "reset") folders.setIcon(entryId, "");
         else if (actionId === "remove") folders.remove(entryId);
         else if (actionId === "open") folders.open(entryId);

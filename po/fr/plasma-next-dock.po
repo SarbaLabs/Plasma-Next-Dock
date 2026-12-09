@@ -1133,3 +1133,20 @@ msgstr "Les pastilles d’état de montage restent toujours visibles."
 
 msgid "Unpin"
 msgstr "Désépingler"
+
+msgid "Automatic"
+msgstr "Automatique"
+
+msgid "Fan"
+msgstr "Éventail"
+
+msgid "View contents as"
+msgstr "Afficher le contenu en"
+
+msgid "Open in Dolphin"
+msgstr "Ouvrir dans Dolphin"
+
+msgid "%1 more in Dolphin"
+msgid_plural "%1 more in Dolphin"
+msgstr[0] "%1 élément de plus dans Dolphin"
+msgstr[1] "%1 éléments de plus dans Dolphin"

@@ -8,12 +8,14 @@ Native.FolderTools {
     signal edited(var options)
     readonly property bool manual: configuration.sort !== "name"
     readonly property var shortcuts: configuration.folders || []
+    readonly property var views: [{id: "auto", text: i18n("Automatic")}, {id: "fan", text: i18n("Fan")},
+        {id: "grid", text: i18n("Grid")}, {id: "list", text: i18n("List")}]
     property int revision: 0
     readonly property var rows: {
         revision;
         const values = shortcuts.map(item => {
             const detail = describe(item.url);
-            return {url: item.url, name: detail.name, path: detail.path, available: detail.available,
+            return {url: item.url, name: detail.name, path: detail.path, available: detail.available, view: item.view || "auto",
                     icon: item.icon || detail.icon, custom: !!item.icon};
         });
         if (!manual) values.sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
@@ -36,10 +38,11 @@ Native.FolderTools {
         edited({folders: list});
         return true;
     }
-    function setIcon(id, icon) {
+    function updateShortcut(id, changes) {
         if (shortcuts.some(item => item.url === id))
-            edited({folders: shortcuts.map(item => item.url === id ? {url: id, icon: icon} : item)});
+            edited({folders: shortcuts.map(item => item.url === id ? Object.assign({}, item, changes) : item)});
     }
+    function setIcon(id, icon) { updateShortcut(id, {icon: icon}); }
     function remove(id) { edited({folders: shortcuts.filter(item => item.url !== id)}); }
     function move(id, destination) {
         const list = shortcuts.slice();

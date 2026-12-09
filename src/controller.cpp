@@ -305,7 +305,7 @@ void DockController::beginPopupResize(QQuickItem *grip, QPointF press)
     m_resizingPopup = true;
 }
 
-void DockController::updatePopupSurface(QQuickItem *item, const QList<qreal> &corners, bool vertical, qreal border, bool blur)
+void DockController::updatePopupSurface(QQuickItem *item, const QList<qreal> &corners, bool vertical, qreal border, bool blur, const QVariantList &hitRects)
 {
     if (!item || !item->window() || item->size().isEmpty()) return;
     auto *window = item->window();
@@ -327,6 +327,10 @@ void DockController::updatePopupSurface(QQuickItem *item, const QList<qreal> &co
         stroke.setWidth(2 * border);
         stroke.setJoinStyle(Qt::RoundJoin);
         input |= QRegion(stroke.createStroke(fill).toFillPolygon().toPolygon(), Qt::WindingFill);
+    }
+    if (!hitRects.isEmpty()) {
+        input = {};
+        for (const auto &rect : hitRects) input |= item->mapRectToScene(rect.toRectF()).toAlignedRect();
     }
     if (keyboardMenu && m_pointerWindow) {
         // Outside clicks dismiss the menu; dock icons remain directly reachable.
