@@ -56,3 +56,8 @@ actions for unmount and eject.
 
 Fan, Grid, List and Automatic are available per folder. The maintainer's
 desktop acceptance is pending.
+
+### Pinned application groups
+
+Pinned launchers can share a named, scrollable grid per dock. Document drags
+can target individual members. The maintainer's desktop acceptance is pending.

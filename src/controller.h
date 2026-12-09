@@ -28,7 +28,7 @@ public:
     bool pointerHovered() const { return m_pointerHovered; }
     QPointF pointerPosition() const { return m_pointerPosition; }
     Q_INVOKABLE void beginPopupResize(QQuickItem *grip, QPointF press);
-    Q_INVOKABLE void updatePopupSurface(QQuickItem *item, const QList<qreal> &corners, bool vertical, qreal border, bool blur, const QVariantList &hitRects = {});
+    Q_INVOKABLE void updatePopupSurface(QQuickItem *item, const QList<qreal> &corners, bool vertical, qreal border, bool blur, const QVariantList &hitRects = {}, QRectF corridor = {});
     Q_INVOKABLE void setPointerTarget(QQuickItem *target);
     bool overlapping() const { return m_overlapping; }
     bool hideRequested() const { return m_hideRequested; }

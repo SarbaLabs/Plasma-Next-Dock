@@ -78,8 +78,11 @@ Controls.Popup {
         y = Qt.binding(() => edge === 0 ? ay-height : edge === 1 ? ay : ay-height/2);
         open();
     }
+    readonly property bool forDocument: !!keyboardSurface && moduleId === "#pinned"
+    readonly property bool overCorridor: corridor.containsDrag
     function refreshSurface() {
-        if (opened) dockController.updatePopupSurface(surface, radii, dockOptions.edge >= 2, surface.customBorderWidth, !!dockOptions.systemBlur && !shaped, shaped ? content.inputRects(surface) : []);
+        if (opened) dockController.updatePopupSurface(surface, radii, dockOptions.edge >= 2, surface.customBorderWidth, !!dockOptions.systemBlur && !shaped, shaped ? content.inputRects(surface) : [],
+            forDocument ? corridor.mapToItem(surface,Qt.rect(0,0,corridor.width,corridor.height)) : Qt.rect(0,0,0,0));
     }
     Component.onDestruction: if (keyboardSurface) keyboardSurface.Window.window.hide()
     onAboutToHide: if (keyboardSurface) keyboardSurface.Window.window.hide()
@@ -132,6 +135,21 @@ Controls.Popup {
                 const p = mapToItem(surface, mouse.x, mouse.y);
                 if (!surface.contains(p)) popup.close();
             }
+        }
+        // Cover the route from the stack to the panel during an external drag.
+        // A stationary pointer in the dock margin must keep the grid open.
+        DropArea {
+            id: corridor
+            enabled: popup.forDocument
+            readonly property real lane: host.base
+            x: popup.verticalDock ? (dockOptions.edge === 2 ? 0 : popup.panelX + popup.panelWidth-popup.inset-1)
+                                  : popup.buttonInFrame-lane/2
+            y: popup.verticalDock ? popup.buttonInFrame-lane/2
+                                  : dockOptions.edge === 1 ? 0 : popup.panelY + popup.panelHeight-popup.inset-1
+            width: popup.verticalDock ? popup.panelInset+popup.inset+2 : lane
+            height: popup.verticalDock ? lane : popup.panelInset+popup.inset+2
+            onEntered: event => { event.accepted = event.hasUrls; }
+            onDropped: event => { event.accepted = false; Qt.callLater(popup.close); }
         }
         Item { id: nestedAnchor; width: 1; height: 1 }
         Loader {

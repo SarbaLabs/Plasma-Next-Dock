@@ -57,7 +57,7 @@ void TaskRows::setTaskModel(QAbstractItemModel *model)
         const auto roles = model->roleNames();
         for (auto it = roles.begin(); it != roles.end(); ++it) m_roles.insert(it.value(), it.key());
         for (const auto key : {"IsLauncher", "HasLauncher", "AppName", "AppId", "Activities",
-                               "VirtualDesktops", "IsOnAllVirtualDesktops", "LastActivated", "LauncherUrlWithoutIcon", "LauncherUrl"}) {
+                               "VirtualDesktops", "IsOnAllVirtualDesktops", "LastActivated", "WinIdList", "LauncherUrlWithoutIcon", "LauncherUrl"}) {
             if (m_roles.contains(key)) m_candidateRoles.insert(m_roles.value(key));
         }
         m_connections << connect(model, &QAbstractItemModel::rowsInserted, this, &TaskRows::queueRefresh)
@@ -226,6 +226,8 @@ void TaskRows::refreshStacks()
     QHash<QPersistentModelIndex, QVariantMap> leaders;
     QSet<QPersistentModelIndex> hidden;
     QHash<QString, QPersistentModelIndex> representatives;
+    QHash<QString, QVariantList> windowRows;
+    QHash<QString, QStringList> windowIds;
     for (int i = 0; !m_stackByLauncher.isEmpty() && m_tasks && i < m_tasks->rowCount(); ++i) {
         const auto row = m_tasks->index(i, 0);
         if (!pinned(row)) continue;
@@ -233,6 +235,11 @@ void TaskRows::refreshStacks()
         const auto stack = m_stackByLauncher.constFind(key);
         if (stack == m_stackByLauncher.cend()) continue;
         const auto id = stack->value("id").toString();
+        const auto ids = row.data(m_roles.value("WinIdList", -1)).toList();
+        if (!ids.isEmpty()) {
+            windowRows[id].append(i);
+            for (const auto &win : ids) windowIds[id].append(win.toString());
+        }
         if (representatives.contains(id)) {
             const auto previous = representatives.value(id);
             const auto anchor = launcherIdentity(stack->value("anchor").toUrl());
@@ -245,6 +252,11 @@ void TaskRows::refreshStacks()
         }
         representatives.insert(id, row);
         leaders.insert(row, *stack);
+    }
+    for (auto it = representatives.cbegin(); it != representatives.cend(); ++it) {
+        auto &group = leaders[it.value()];
+        group["windowRows"] = windowRows.value(it.key());
+        group["windowIds"] = windowIds.value(it.key());
     }
     if (leaders == m_stackLeaders && hidden == m_stackHidden) return;
     m_stackHidden.swap(hidden);

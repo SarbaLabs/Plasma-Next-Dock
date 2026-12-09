@@ -1867,3 +1867,13 @@ a fan from a vertical dock. The grid used the dock surface, and desktop space
 remained visible between the entries of the fan. The settings and preview tests
 exercise per-shortcut preferences and the overflow count using a temporary
 directory.
+
+## Pinned application groups
+
+On CachyOS with KWin Wayland, a temporary vertical dock grouped two pinned
+launchers after a one-second dwell. Renaming, reordering within the grid,
+dragging a member back to the dock and collapsing the group all persisted
+in the test profile. A separate Wayland client dragged a temporary document
+over a stack. The grid appeared, highlighted the intended launcher and the
+test application received the exact source path. These checks used no
+personal shortcuts or files.

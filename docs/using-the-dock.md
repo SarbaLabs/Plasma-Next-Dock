@@ -30,6 +30,8 @@ Choose a system color to follow the desktop theme, or pick a fixed color. **Thic
 
 ## Switch windows and drop documents
 
+To group pinned applications, hold one over the center of another for one second and release when the mosaic appears. Drop another pin on the group in the same way. Click the mosaic to open the grid, edit its name at the top, or launch a member. Drag within the grid to reorder, or drag a member back between dock icons to keep it as a separate pin. A one-member group dissolves automatically. Drag a document over a group to open the grid, then release on the highlighted application. Hold near a scrollable edge to reach more apps.
+
 To unpin an application or folder shortcut, drag it out of the dock. The other icons close the gap immediately. Hold it outside for one second, then release when **Unpin** appears. Releasing early or dragging it back inside keeps the shortcut. For removable media, drop the volume on Trash to unmount or eject it.
 
 Hover over a running application to see window previews. When dragging a document over a group, pause to open the previews, then hover over the window you want to bring forward. Move into that window to continue the drop. Dropping directly on the application icon opens the document with that application.

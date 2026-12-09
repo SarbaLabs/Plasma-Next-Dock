@@ -20,7 +20,7 @@ Item {
     // Allow time to cross the physical gap, then dismiss a canceled/abandoned drag.
     Timer {
         interval: 1100
-        running: !!panel.popupHost?.keyboardSurface && !panel.popupHost.host.stackDragOverDock && !files.containsDrag
+        running: !!panel.popupHost?.keyboardSurface && !panel.popupHost.host.stackDragOverDock && !panel.popupHost.overCorridor && !files.containsDrag
         onTriggered: panel.dismiss()
     }
     FontMetrics { id: metrics }

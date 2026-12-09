@@ -531,7 +531,8 @@ Item {
                 if (slot.lastMinimizeTarget === target && slot.publishedIds === slot.windowIds) continue;
                 minimizeAnchor.x = x; minimizeAnchor.y = y;
                 minimizeAnchor.width = width; minimizeAnchor.height = height;
-                taskSource.item.publishMinimizeTarget(root.nativeRow(row), target, minimizeAnchor);
+                for (const native of slot.stack?.windowRows || [root.nativeRow(row)])
+                    taskSource.item.publishMinimizeTarget(native, target, minimizeAnchor);
                 slot.lastMinimizeTarget = target;
                 slot.publishedIds = slot.windowIds;
             }
@@ -799,7 +800,7 @@ Item {
                             readonly property real size: root.magnifiedSize(animatedFactor)
                             property alias menuStatus: taskStatus
                             property alias previewOwner: taskTip
-                            readonly property string windowIds: (model.WinIdList || []).join(",")
+                            readonly property string windowIds: (stack?.windowIds || model.WinIdList || []).join(",")
                             property string publishedIds: ""
                             property rect lastMinimizeTarget
                             onWindowIdsChanged: { publishedIds = ""; root.queueGeometry(); }
