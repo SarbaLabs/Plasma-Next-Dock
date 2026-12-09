@@ -1879,3 +1879,5 @@ in the test profile. A separate Wayland client dragged a temporary document
 over a stack. The grid appeared, highlighted the intended launcher and the
 test application received the exact source path. These checks used no
 personal shortcuts or files.
+
+A live KWin Wayland test dragged Konsole from the dock menu onto a Dolphin pin to create a group, then added Kate from the menu to the same group. Dropping Firefox in the adjacent gap inserted a separate pin at that position. Dragging that pin onto System Settings created a second group. The test used a temporary profile.

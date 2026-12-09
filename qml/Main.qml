@@ -131,22 +131,43 @@ Item {
     LauncherStacks { id: stacks; settings: dockSettings; tasks: taskSource.item; rows: root.taskRows }
     readonly property alias stackStore: stacks
     readonly property bool stackDragOverDock: !!documentStackDwell.targetSlot && externalDrop.containsDrag
-    property var groupCandidate: null
+    property var internalGroupCandidate: null
+    readonly property var groupCandidate: dragging ? internalGroupCandidate : externalDrop.stackTarget
+    readonly property string groupSource: dragging ? draggedLauncher : (externalDrop.launchers[0] || "")
+    readonly property string groupTargetKey: groupCandidate?.launchKey || ""
+    readonly property string groupTargetId: groupCandidate?.stack?.id || ""
     property bool groupReady: false
-    onGroupCandidateChanged: {
+    onGroupTargetKeyChanged: resetStackDwell()
+    onGroupTargetIdChanged: resetStackDwell()
+    function resetStackDwell() {
         groupReady = false;
-        if (groupCandidate) stackDwell.restart(); else stackDwell.stop();
+        if (groupTargetKey) stackDwell.restart(); else stackDwell.stop();
     }
     Timer { id: stackDwell; interval: 1000; onTriggered: root.groupReady = !!root.groupCandidate }
-    function groupAt(p) {
-        if (!taskRows || !dragging || draggedModuleEntry || !draggedLauncher || !dockController.insideDragRegion(p)) return null;
+    // Resolve both gestures against the same slots with the insertion gap
+    // removed. The preview animation must never move the target under a still pointer.
+    function pinCenter(slot) {
+        const position = axisFrame.pinHitLayout.positions[slot.index];
+        if (!position) return NaN;
+        return position.group.x + position.offset - (slot.scrollPane?.contentX ?? 0) + slot.size / 2;
+    }
+    function groupAt(p, source, exclude = -1) {
+        if (!source) return null;
+        const axis = axisFrame.mapFromItem(root, p).x;
         for (let i = 0; i < repeater.count; ++i) {
             const slot = repeater.slotAt(i);
-            if (i === dragIndex || !slot?.pinned || slot.entry || !insideSlotZone(slot,p)) continue;
-            const axis = slot.parent.mapFromItem(root,p).x;
-            if (Math.abs(axis - slot.x - slot.size/2) <= slot.size * 0.3) return slot;
+            if (i === exclude || !slot?.pinned || !slot.visible || slot.entry || !slot.launchKey
+                    || slot.launchKey === source || !insideSlotZone(slot, p)) continue;
+            const lane = slot.inputItem;
+            const depth = lane.mapFromItem(root, p).y;
+            if (depth >= 0 && depth < lane.height && Math.abs(axis - pinCenter(slot)) < slot.size * 0.36)
+                return slot;
         }
         return null;
+    }
+    function internalStackAt(p) {
+        return shortcutDrag && !draggedModuleEntry && dockController.insideDragRegion(p)
+            ? groupAt(p, draggedLauncher, dragIndex) : null;
     }
     function openStack(slot, forDrop = false) {
         if (!slot?.stack) return;
@@ -327,14 +348,14 @@ Item {
     function finishDrag(commit = false, position = null) {
         if (!dragging) return;
         const from = dragIndex, source = draggedModuleEntry;
-        const to = groupCandidate && !groupReady && commit && groupAt(position) === groupCandidate ? groupCandidate.index : dragDestination;
+        const to = dragDestination;
         const target = repeater.slotAt(to);
         const moving = repeater.slotAt(from);
         const atTrash = commit && position && trashAt(position) >= 0;
         const outside = commit && position && shortcutDrag && !atTrash && !dockController.insideDragRegion(position);
-        const group = commit && groupReady && groupCandidate && groupAt(position) === groupCandidate ? groupCandidate : null;
+        const group = commit && groupReady && groupCandidate && internalStackAt(position) === groupCandidate ? groupCandidate : null;
         const groupKey = group?.launchKey, groupId = group?.stack?.id;
-        groupCandidate = null;
+        internalGroupCandidate = null;
         let action = atTrash ? trashAction : "";
         if (outside && removalArmed) {
             if (!source && moving?.pinned && moving.launchKey === draggedLauncher) action = "unpin";
@@ -664,13 +685,14 @@ Item {
         rotation: root.vertical ? 90 : 0
         readonly property var layout: measure(false)
         readonly property var restingLayout: measure(true)
-        function measure(resting) {
+        readonly property var pinHitLayout: root.insertionRow >= 0 && externalDrop.kind === "applications" ? measure(false, false) : layout
+        function measure(resting, includeGap = true) {
             // Re-read slot identities after inserts, removals and same-count replacements.
             const revision = root.modelRevision;
             const weights = resting || root.maximum === root.base ? null : zoomFrames.wave.weights;
             const items = [];
             for (let row = 0; row <= repeater.count; ++row) {
-                if (row === root.insertionRow) {
+                if (includeGap && row === root.insertionRow) {
                     const block = externalDrop.preview?.moduleId || "#pinned";
                     items.push({row: -1, block, zone: root.zoneOf(block), width: root.insertionSpace - taskRow.spacing});
                 }
@@ -807,6 +829,7 @@ Item {
                             property alias iconItem: icon
                             property alias inputItem: inputLane
                             readonly property var stack: model.launcherStack ?? null
+                            readonly property bool previewStack: root.groupReady && (root.dragging ? root.dragIndex === index : root.groupCandidate === slot)
                             readonly property bool pinned: !!model.IsLauncher || !!model.HasLauncher
                             onIndexChanged: {
                                 Qt.callLater(root.syncTaskCount);
@@ -951,7 +974,7 @@ Item {
                                 opacity: slot.entry?.enabled === false ? 0.45 : (root.dragIndex === slot.index ? 0.65 : 1)
                                 readonly property bool active: dockOptions.iconHoverHighlight !== false && slot.taskHovered
                                 TaskIconArtwork {
-                                    visible: !slot.stack && !(root.groupReady && root.dragIndex === slot.index)
+                                    visible: !slot.stack && !slot.previewStack
                                     anchors.centerIn: parent
                                     maximumSize: root.maximum
                                     paintedSize: icon.width
@@ -970,13 +993,13 @@ Item {
                                 }
                                 Loader {
                                     anchors.fill: parent
-                                    active: !!slot.stack || (root.groupReady && root.dragIndex === slot.index)
+                                    active: !!slot.stack || slot.previewStack
                                     sourceComponent: StackMosaic {
-                                        members: slot.stack?.members || [...(root.groupCandidate?.stack?.members || [root.groupCandidate?.launchKey || ""]),root.draggedLauncher]
+                                        members: slot.previewStack ? [...(root.groupCandidate?.stack?.members || [root.groupTargetKey]), root.groupSource] : slot.stack?.members || []
                                     }
                                 }
                                 Controls.Label {
-                                    visible: root.groupReady && root.dragIndex === slot.index
+                                    visible: slot.previewStack
                                     anchors.bottom: parent.top
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     text: root.groupCandidate?.stack ? i18n("Add to group") : i18n("Create group")
@@ -1156,7 +1179,7 @@ Item {
                         dockController.captureDragRegion();
                         const current = root.mapFromItem(null, centroid.scenePosition);
                         root.setShortcutOutside(!dockController.insideDragRegion(current));
-                        root.groupCandidate = root.groupAt(current);
+                        root.internalGroupCandidate = root.internalStackAt(current);
                     }
                 }
             }
@@ -1170,19 +1193,36 @@ Item {
             const p = root.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y);
             root.trashDropRow = externalDrop.hasTrash && (root.shortcutDrag || root.trashAction) ? root.trashAt(p) : -1;
             root.setShortcutOutside(root.shortcutDrag && root.trashDropRow < 0 && !dockController.insideDragRegion(p));
-            root.groupCandidate = root.shortcutOutside || root.trashDropRow >= 0 ? null : root.groupAt(p);
+            root.internalGroupCandidate = root.shortcutOutside || root.trashDropRow >= 0 ? null : root.internalStackAt(p);
             if (root.shortcutOutside || root.groupCandidate || root.trashDropRow >= 0 || (root.draggedModuleEntry ? !root.draggedModuleEntry.reorderable : dockOptions.taskSort)) {
                 root.dragDestination = root.dragIndex;
                 return;
             }
 
+            if (!root.draggedModuleEntry) {
+                if (!externalDrop.pinZoneContains(p)) {
+                    root.dragDestination = root.dragIndex;
+                    return;
+                }
+                const axis = axisFrame.mapFromItem(root, p).x;
+                let preceding = root.dragIndex;
+                for (let i = 0; i < repeater.count; ++i) {
+                    const slot = repeater.slotAt(i);
+                    if (!slot?.pinned || slot.entry || !slot.visible) continue;
+                    if (axis < root.pinCenter(slot)) {
+                        root.dragDestination = i <= root.dragIndex ? i : preceding;
+                        return;
+                    }
+                    preceding = i;
+                }
+                root.dragDestination = preceding;
+                return;
+            }
             // Hit-test layout positions, independent of animated translations.
             let nearest = root.dragIndex, distance = Infinity;
             for (let i = 0; i < repeater.count; ++i) {
                 const slot = repeater.slotAt(i);
-                if (!slot || (root.draggedModuleEntry
-                    ? slot.entry?.moduleId !== root.draggedModuleEntry.moduleId || !slot.entry?.reorderable
-                    : !slot.pinned)) continue;
+                if (!slot?.entry?.reorderable || slot.entry.moduleId !== root.draggedModuleEntry.moduleId) continue;
                 const pane = slot.scrollPane;
                 if (pane?.overflow && i !== root.dragIndex &&
                     (slot.x + slot.size <= pane.contentX || slot.x >= pane.contentX + pane.width)) continue;
@@ -1272,9 +1312,16 @@ Item {
             }
             return axis >= start && axis <= end;
         }
+        readonly property string singleLauncher: kind === "applications" && launchers.length === 1 ? launchers[0] : ""
+        readonly property string sourcePin: singleLauncher ? stacks.pin(singleLauncher) : ""
+        readonly property bool alreadyGrouped: !!sourcePin && stacks.stacks.some(s => s.members.includes(sourcePin))
+        stackAt: point => singleLauncher && !alreadyGrouped && pinZoneContains(point)
+            ? root.groupAt(point, sourcePin || singleLauncher) : null
+        dropOnStack: (source, slot) => root.groupReady && root.groupCandidate === slot
+            && stacks.combine(source, slot.launchKey, slot.stack?.id, true)
         insertionAt: (point, payloadKind) => {
             const folders = payloadKind === "directories";
-            if (!folders && (dockOptions.taskSort || !addingLauncher)) return null;
+            if (!folders && (dockOptions.taskSort || !addingLauncher || !pinZoneContains(point))) return null;
             let last = null, firstTrailing = repeater.count;
             const pinOrder = root.blocks.indexOf("#pinned");
             for (let row = 0; row < repeater.count; ++row) {
@@ -1289,7 +1336,7 @@ Item {
                     continue;
                 }
                 last = slot;
-                if (slot.mapFromItem(root, point.x, point.y).x < slot.size / 2)
+                if (folders ? slot.mapFromItem(root, point).x < slot.size / 2 : axisFrame.mapFromItem(root, point).x < root.pinCenter(slot))
                     return {row: row, before: folders ? slot.entry.id : slot.launchKey, moduleId: slot.entry?.moduleId};
             }
             if (folders && !last) return null; // Empty or automatically sorted provider.

@@ -11,19 +11,30 @@ QtObject {
     function pin(url) {
         const pins = settings.values.launchers;
         if (pins.includes(url)) return url;
-        const pos = tasks?.tasks.launcherPosition(url) ?? -1;
+        const pos = tasks?.tasks.launcherPosition?.(url) ?? -1;
         return pos >= 0 ? pins[pos] || "" : "";
     }
-    function combine(source, target, targetId) {
-        const a = pin(source), b = pin(target);
-        if (!a || !b || a === b || stacks.some(s => s.members.includes(a))) return false;
-        const dest = find(targetId);
-        if (dest) return change(dest.id, {members: [...dest.members, a]});
-        if (stacks.some(s => s.members.includes(b))) return false;
-        // IDs survive renames, reordering, and removal of the original two launchers.
-        let n = 1;
-        while (find("stack-" + n)) ++n;
-        return settings.apply({launcherStacks: [...stacks, {id: "stack-" + n, name: "", members: [b,a]}]});
+    function combine(source, target, targetId, incoming = false) {
+        const existing = settings.values.launchers;
+        const b = pin(target);
+        if (!b) return false;
+        // Publish the native pin and its membership together. Cancelled drags
+        // never add a pin, and dropping into a group keeps its original anchor.
+        const pins = incoming ? launcherResolver.insert(existing, [source], "") : existing;
+        const a = pin(source) || (incoming && pins.includes(source) ? source : "");
+        if (!a || a === b || stacks.some(s => s.members.includes(a))) return false;
+        let groups;
+        if (targetId) {
+            const dest = find(targetId);
+            if (!dest?.members.includes(b)) return false;
+            groups = stacks.map(s => s.id === targetId ? Object.assign({}, s, {members: [...s.members, a]}) : s);
+        } else {
+            if (stacks.some(s => s.members.includes(b))) return false;
+            let n = 1;
+            while (find("stack-" + n)) ++n;
+            groups = [...stacks, {id: "stack-" + n, name: "", members: [b, a]}];
+        }
+        return settings.apply({launchers: pins, launcherStacks: groups});
     }
     function change(id, values) {
         if (!find(id)) return false;
