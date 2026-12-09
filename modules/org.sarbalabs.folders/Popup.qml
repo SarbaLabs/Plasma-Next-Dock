@@ -23,7 +23,7 @@ Item {
     readonly property int fanLimit: Math.min(11, Math.max(0, Math.floor((side ? maxW : maxH) / step) - 1))
     readonly property string view: preference === "auto" ? (contents.count <= fanLimit ? "fan" : "grid") : preference
     readonly property bool shaped: view === "fan"
-    readonly property int columns: Math.max(1, Math.min(6, Math.floor(maxW / tile), Math.ceil(Math.sqrt(contents.count + 1))))
+    readonly property int columns: Math.max(1, Math.min(6, Math.floor(maxW / tile), Math.ceil(Math.sqrt((contents.count + 1) * 1.4))))
     readonly property int capacity: view === "fan" ? fanLimit : view === "list"
         ? Math.max(0, Math.floor(Math.min(maxH, maxH * 0.82) / line) - 1)
         : Math.max(0, columns * Math.max(1, Math.min(6, Math.floor((maxH - line) / tile))) - 1)

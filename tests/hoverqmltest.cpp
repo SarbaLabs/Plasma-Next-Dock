@@ -106,6 +106,15 @@ public:
         QCoreApplication::sendEvent(item->window(), &event);
         return true;
     }
+    Q_INVOKABLE QUrl folderPreviewFixture() {
+        const auto path = environment.filePath("preview");
+        if (!QDir().mkpath(path)) return {};
+        for (int i = 0; i < 40; ++i) {
+            QFile file(path + QStringLiteral("/item-%1.txt").arg(i));
+            if (!file.open(QIODevice::WriteOnly)) return {};
+        }
+        return QUrl::fromLocalFile(path);
+    }
     Q_INVOKABLE bool detachStatusContext() {
         auto *context = new QQmlContext(m_engine->rootContext());
         QQmlComponent component(m_engine, QUrl(QStringLiteral("qrc:/qml/TaskStatus.qml")));

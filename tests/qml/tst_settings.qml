@@ -4,6 +4,23 @@ import QtTest
 TestCase {
     name: "SettingsInterface"
     when: windowShown
+    function test_folderPreviewCapacity() {
+        const component = Qt.createComponent(String(foldersSettingsUrl).replace("Settings.qml","Popup.qml"));
+        compare(component.status,Component.Ready,component.errorString());
+        const folder = String(testEnvironment.folderPreviewFixture());
+        const popup = component.createObject(this,{popupHost:{currentEntry:{id:folder},contentWidthLimit:620,contentHeightLimit:370}});
+        verify(popup);
+        try {
+            for (const mode of ["auto","fan","grid","list"]) {
+                popup.configuration = {folders:[{url:folder,view:mode}]};
+                tryCompare(popup,"view",mode === "auto" ? "grid" : mode);
+                tryVerify(() => popup.shown + popup.remainder === 40);
+                verify(popup.remainder > 0);
+                if (mode === "fan") verify(popup.shown <= 11);
+                verify(popup.preferredSize.height <= 370);
+            }
+        } finally { popup.destroy(); }
+    }
     function test_folderEditor() {
         const host = Qt.createComponent("qrc:/qml/ModuleSettingsHost.qml");
         const loader = host.createObject(this, {profile: dockSettings});
@@ -19,7 +36,9 @@ TestCase {
         compare(editor.rows.length, 2);
         editor.move("file:///tmp", 0);
         compare(editor.rows[0].name, "tmp");
+        editor.updateShortcut("file:///usr", {view:"list"});
         editor.setIcon("file:///usr", "folder-red");
+        compare(editor.rows[1].view,"list");
         compare(editor.rows[1].icon, "folder-red");
         sort.activated(1);
         verify(!editor.manual);

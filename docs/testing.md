@@ -1859,3 +1859,11 @@ shortcut on Trash preserved both shortcuts and their order. Dragging that folder
 out for one second removed its shortcut and preserved its directory. The Qt
 Quick suite also checks the two shortcut drops and the dispatch of unmount
 and eject actions using simulated media entries. All 19 CTest entries passed.
+
+## Folder previews
+
+A temporary KWin Wayland profile on CachyOS opened a grid with 20 files and
+a fan from a vertical dock. The grid used the dock surface, and desktop space
+remained visible between the entries of the fan. The settings and preview tests
+exercise per-shortcut preferences and the overflow count using a temporary
+directory.

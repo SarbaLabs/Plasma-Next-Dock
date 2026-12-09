@@ -51,3 +51,8 @@ Validated on CachyOS. Dragging a pinned application or folder outside the dock
 closes the gap immediately and enables unpinning after one second. This
 replaces shortcut removal via Trash. Removable media retain their Trash
 actions for unmount and eject.
+
+### Folder previews
+
+Fan, Grid, List and Automatic are available per folder. The maintainer's
+desktop acceptance is pending.
