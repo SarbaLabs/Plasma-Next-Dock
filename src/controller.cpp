@@ -305,7 +305,7 @@ void DockController::beginPopupResize(QQuickItem *grip, QPointF press)
     m_resizingPopup = true;
 }
 
-void DockController::updatePopupSurface(QQuickItem *item, const QList<qreal> &corners, bool vertical, qreal border, bool blur, const QVariantList &hitRects)
+void DockController::updatePopupSurface(QQuickItem *item, const QList<qreal> &corners, bool vertical, qreal border, bool blur, const QVariantList &fanEntries)
 {
     if (!item || !item->window() || item->size().isEmpty()) return;
     auto *window = item->window();
@@ -328,9 +328,26 @@ void DockController::updatePopupSurface(QQuickItem *item, const QList<qreal> &co
         stroke.setJoinStyle(Qt::RoundJoin);
         input |= QRegion(stroke.createStroke(fill).toFillPolygon().toPolygon(), Qt::WindingFill);
     }
-    if (!hitRects.isEmpty()) {
+    QPainterPath blurShape = fill;
+    if (!fanEntries.isEmpty()) {
+        // KWin expects window coordinates. Keep the icon interactive but apply
+        // backdrop blur only to the rotated, rounded surface behind the text.
+        blurShape = {};
         input = {};
-        for (const auto &rect : hitRects) input |= item->mapRectToScene(rect.toRectF()).toAlignedRect();
+        for (const auto &entry : fanEntries) {
+            const auto parts = entry.toMap();
+            for (const auto &key : {QStringLiteral("label"), QStringLiteral("icon")}) {
+                auto *part = qobject_cast<QQuickItem *>(parts.value(key).value<QObject *>());
+                if (!part || part->window() != window) continue;
+                QPainterPath local;
+                const bool label = key == QStringLiteral("label");
+                if (label) local.addRoundedRect(part->boundingRect(), 4, 4);
+                else local.addRect(part->boundingRect());
+                const auto scene = part->itemTransform(window->contentItem(), nullptr).map(local);
+                input |= QRegion(scene.toFillPolygon().toPolygon());
+                if (label) blurShape.addPath(scene);
+            }
+        }
     }
     if (keyboardMenu && m_pointerWindow) {
         // Outside clicks dismiss the menu; dock icons remain directly reachable.
@@ -341,5 +358,5 @@ void DockController::updatePopupSurface(QQuickItem *item, const QList<qreal> &co
     auto *effects = window->findChild<BackgroundEffects *>(QString(), Qt::FindDirectChildrenOnly);
     if (!effects) effects = new BackgroundEffects(window, window);
     effects->configure({{"systemBlur", blur}});
-    effects->setGeometry(fill);
+    effects->setGeometry(blurShape);
 }

@@ -40,7 +40,7 @@ Controls.Popup {
     // The grabbed popup must also be a valid parent for a context menu on the
     // farthest dock icon. Only the visible panel gets an input/blur region.
     readonly property int frameLength: keyboardSurface ? (verticalDock ? keyboardSurface.height : keyboardSurface.width) : Math.min(verticalDock ? outputSize.height : outputSize.width,
-        Math.max(panelLength, Math.ceil(2 * Math.max(along, (verticalDock ? host.height : host.width) - along))))
+        Math.max(panelLength, shaped ? 2 * Math.max(fanButtonAnchor, panelLength - fanButtonAnchor) : 0, Math.ceil(2 * Math.max(along, (verticalDock ? host.height : host.width) - along))))
     readonly property int frameDepth: keyboardSurface ? (verticalDock ? keyboardSurface.width : keyboardSurface.height) : Math.min(verticalDock ? outputSize.width : outputSize.height,
         Math.max(dockGap + panelDepth, verticalDock ? host.width : host.height))
     implicitWidth: verticalDock ? frameDepth : frameLength
@@ -51,7 +51,8 @@ Controls.Popup {
     readonly property real buttonInFrame: along + (verticalDock
         ? (host.Window.window?.y ?? 0) - (canvas.Window.window?.y ?? 0)
         : (host.Window.window?.x ?? 0) - (canvas.Window.window?.x ?? 0))
-    readonly property int panelStart: Math.round(Math.max(0, Math.min(frameLength - panelLength, buttonInFrame - (shaped ? content.fanAnchor + inset + 8 : panelLength / 2))))
+    readonly property real fanButtonAnchor: shaped ? content.fanAnchor + inset + 8 : 0
+    readonly property int panelStart: Math.round(Math.max(0, Math.min(frameLength - panelLength, buttonInFrame - (shaped ? fanButtonAnchor : panelLength / 2))))
     readonly property int panelInset: Math.min(dockGap, frameDepth - panelDepth)
     readonly property int panelX: !verticalDock ? panelStart : dockOptions.edge === 2 ? panelInset : frameDepth - panelDepth - panelInset
     readonly property int panelY: verticalDock ? panelStart : dockOptions.edge === 1 ? panelInset : frameDepth - panelDepth - panelInset
@@ -78,8 +79,31 @@ Controls.Popup {
         y = Qt.binding(() => edge === 0 ? ay-height : edge === 1 ? ay : ay-height/2);
         open();
     }
+    // Modules are loaded from disk. Supply the same renderer used by the dock
+    // through the popup host so each fan caption can draw its own small surface.
+    readonly property Component fanLabelBackground: Component {
+        CapsuleBackground {
+            corners: [4, 4, 4, 4]
+            edge: popup.capsule.edge
+            backgroundType: popup.capsule.backgroundType
+            customBackgroundColor: popup.capsule.customBackgroundColor
+            lowerColor: popup.capsule.lowerColor
+            topOpacity: popup.capsule.topOpacity
+            bottomOpacity: popup.capsule.bottomOpacity
+            midpoint: popup.capsule.midpoint
+            tintOpacity: popup.capsule.tintOpacity
+            customBorderColor: popup.capsule.customBorderColor
+            customBorderWidth: popup.capsule.customBorderWidth
+            borderOpacity: popup.capsule.borderOpacity
+            shadowEnabled: popup.host.dockShadowEnabled
+            shadowTint: surface.shadowTint
+        }
+    }
     function refreshSurface() {
-        if (opened) dockController.updatePopupSurface(surface, radii, dockOptions.edge >= 2, surface.customBorderWidth, !!dockOptions.systemBlur && !shaped, shaped ? content.inputRects(surface) : []);
+        if (!opened) return;
+        const entries = shaped ? content.fanSurfaces() : [];
+        if (shaped && !entries.length) return;
+        dockController.updatePopupSurface(surface, radii, dockOptions.edge >= 2, surface.customBorderWidth, !!dockOptions.systemBlur, entries);
     }
     Component.onDestruction: if (keyboardSurface) keyboardSurface.Window.window.hide()
     onAboutToHide: if (keyboardSurface) keyboardSurface.Window.window.hide()

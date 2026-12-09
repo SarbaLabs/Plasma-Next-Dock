@@ -1867,3 +1867,5 @@ a fan from a vertical dock. The grid used the dock surface, and desktop space
 remained visible between the entries of the fan. The settings and preview tests
 exercise per-shortcut preferences and the overflow count using a temporary
 directory.
+
+With a bottom dock on CachyOS, a live fan showed eleven files plus the Dolphin action. The first icon aligned with its shortcut. Captions and icons tilted together towards the tip. A Wayland protocol trace showed KWin receiving blur regions for the caption surfaces. Automated cases compare icon and caption rotation and check that the gap between them passes pointer input.
