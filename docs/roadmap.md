@@ -44,3 +44,9 @@ The [1.01.00 release notes and source archives](https://github.com/SarbaLabs/Pla
 An AUR submission is deferred.
 
 The [development history](development-history.md) includes the original PR notes and the [indicator parity checklist](development-history.md#final-version-parity-requirement).
+
+### Drag shortcuts out of the dock
+
+Maintainer trial on CachyOS: dragging a pinned application or folder outside
+previews its removal, then enables unpinning after one second. The Trash
+gesture remains available during the trial.

@@ -30,6 +30,8 @@ Choose a system color to follow the desktop theme, or pick a fixed color. **Thic
 
 ## Switch windows and drop documents
 
+To unpin an application or folder shortcut, drag it out of the dock. The other icons close the gap immediately. Hold it outside for one second, then release when **Unpin** appears. Releasing early or dragging it back inside keeps the shortcut. The Trash drop target also remains available. For removable media, drop the volume on Trash to unmount or eject it.
+
 Hover over a running application to see window previews. When dragging a document over a group, pause to open the previews, then hover over the window you want to bring forward. Move into that window to continue the drop. Dropping directly on the application icon opens the document with that application.
 
 When an application block fills up, use the wheel or touchpad over that block. Pinned and unpinned applications scroll independently at the configured icon size. Other modules stay in place. During an external drag, hold the item near either end of the overflowing block to scroll it. [File and launcher drops](external-drops.md) · [Window previews](window-previews.md)

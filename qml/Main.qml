@@ -134,6 +134,32 @@ Item {
     property int dragIndex: -1
     property var draggedModuleEntry: null
     readonly property bool dragging: dragIndex >= 0
+    property bool shortcutOutside: false
+    property bool removalArmed: false
+    property var shortcutIcon
+    readonly property bool shortcutDrag: dragging && (draggedModuleEntry
+        ? draggedModuleEntry.moduleId === "org.sarbalabs.folders" : draggedLauncher !== "")
+    Timer {
+        id: removalTimer
+        interval: 1000
+        onTriggered: {
+            root.removalArmed = true;
+            dockController.showShortcutCursor(root.shortcutIcon, i18n("Unpin"));
+        }
+    }
+    function setShortcutOutside(outside) {
+        if (outside === shortcutOutside) return;
+        shortcutOutside = outside;
+        removalArmed = false;
+        if (outside) {
+            dragDestination = dragIndex;
+            dockController.showShortcutCursor(shortcutIcon, "");
+            removalTimer.restart();
+        } else {
+            removalTimer.stop();
+            dockController.clearShortcutCursor();
+        }
+    }
     // Use the live row for capabilities: a volume can become busy or disappear
     // between the initial grab and release. Never retarget a replacement row.
     readonly property bool draggingUsbVolume: dragging && draggedModuleEntry?.moduleId === "org.sarbalabs.usb"
@@ -268,7 +294,15 @@ Item {
         const from = dragIndex, to = dragDestination, source = draggedModuleEntry;
         const target = repeater.slotAt(to);
         const moving = repeater.slotAt(from);
-        const action = commit && position && trashAt(position) >= 0 ? trashAction : "";
+        const atTrash = commit && position && trashAt(position) >= 0;
+        const outside = commit && position && shortcutDrag && !atTrash && !dockController.insideDragRegion(position);
+        let action = atTrash ? trashAction : "";
+        if (outside && removalArmed) {
+            if (!source && moving?.pinned && moving.launchKey === draggedLauncher) action = "unpin";
+            else if (source && moving?.entry?.moduleId === source.moduleId && moving.entry.id === source.id
+                     && moduleTrashAction(moving.entry) === "remove") action = "remove";
+        }
+        setShortcutOutside(false);
         trashDropRow = -1;
         dragIndex = -1;
         dragDestination = -1;
@@ -276,7 +310,7 @@ Item {
             if (source) dockModules.trigger(source.moduleId, source.id, action);
             else if (taskSource.item.pinned(draggedLauncher))
                 taskSource.item.togglePinned(draggedLauncher);
-        } else if (commit && from !== to && target && moving) {
+        } else if (commit && !outside && from !== to && target && moving) {
             if (source && moving.entry?.id === source.id && moving.entry.moduleId === source.moduleId
                 && target.entry?.moduleId === source.moduleId && target.entry.reorderable)
                 dockModules.moveEntry(source.moduleId, source.id, target.entry.id);
@@ -351,7 +385,7 @@ Item {
         enabled: externalDrop.located
         NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
     }
-    readonly property real occupiedLength: insertionSpace + layoutMetrics.restingLength
+    readonly property real occupiedLength: insertionSpace + layoutMetrics.restingLength - (shortcutOutside ? insertionStride : 0)
         + (maximum - base) * animatedWeight * zoomBudgetScale
     readonly property real barLength: extended ? length : Math.min(length, Math.max(1, occupiedLength))
 
@@ -599,7 +633,7 @@ Item {
                     items.push({row: -1, block, zone: root.zoneOf(block), width: root.insertionSpace - taskRow.spacing});
                 }
                 const slot = row < repeater.count ? repeater.slotAt(row) : null;
-                if (!slot) continue;
+                if (!slot || (root.shortcutOutside && row === root.dragIndex)) continue;
                 const size = slot.separator ? slot.width : weights
                     ? root.magnifiedSize(weights.get(slot) ?? 0) : root.base;
                 items.push({row, block: slot.block, zone: slot.zone, width: size, separator: slot.separator, customSpace: slot.customSpace});
@@ -655,7 +689,7 @@ Item {
                             readonly property var model: cell.model
                             readonly property int zone: model.dockZone ?? 0
                             readonly property var placement: axisFrame.layout.positions[index]
-                            visible: !separator || !!placement
+                            visible: !!placement
                             // Animate the gap within its block when a drag crosses another icon.
                             readonly property real insertionShift: root.insertionRow >= 0 && index >= root.insertionRow
                                 && block === (externalDrop.preview?.moduleId || "#pinned") ? root.insertionSpace : 0
@@ -676,6 +710,7 @@ Item {
                             transform: Translate {
                                 x: {
                                     if (!root.dragging) return slot.insertionShift;
+                                    if (root.shortcutOutside) return 0;
                                     if (slot.index === root.dragIndex) {
                                         const p = slot.parent.mapFromItem(null, reorder.centroid.scenePosition.x, reorder.centroid.scenePosition.y);
                                         return p.x - slot.x - slot.size / 2;
@@ -1046,13 +1081,21 @@ Item {
                 }
                 const hasTrash = externalDrop.hasTrash;
                 // USB volumes can also be dragged to show why the target is unavailable.
-                root.draggedModuleEntry = slot?.entry?.reorderable || (hasTrash
+                root.draggedModuleEntry = slot?.entry?.reorderable || slot?.entry?.moduleId === "org.sarbalabs.folders" || (hasTrash
                     && (slot?.entry?.moduleId === "org.sarbalabs.usb" || root.moduleTrashAction(slot?.entry)))
                     ? slot.entry : null;
-                root.dragIndex = root.draggedModuleEntry || (slot?.pinned && (!dockOptions.taskSort || hasTrash)) ? row : -1;
+                root.dragIndex = root.draggedModuleEntry || slot?.pinned ? row : -1;
                 root.draggedLauncher = slot?.launchKey ?? "";
                 root.dragDestination = root.dragIndex;
-                if (root.dragging) dockController.setHovered(true);
+                if (root.dragging) {
+                    dockController.setHovered(true);
+                    if (root.shortcutDrag) {
+                        root.shortcutIcon = slot.entry?.icon || slot.model.decoration;
+                        dockController.captureDragRegion();
+                        const current = root.mapFromItem(null, centroid.scenePosition);
+                        root.setShortcutOutside(!dockController.insideDragRegion(current));
+                    }
+                }
             }
         }
         onGrabChanged: (transition, point) => {
@@ -1063,7 +1106,8 @@ Item {
             if (!active || !root.dragging) return;
             const p = root.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y);
             root.trashDropRow = root.trashAction ? root.trashAt(p) : -1;
-            if (root.trashDropRow >= 0 || (root.draggedModuleEntry ? !root.draggedModuleEntry.reorderable : dockOptions.taskSort)) {
+            root.setShortcutOutside(root.shortcutDrag && root.trashDropRow < 0 && !dockController.insideDragRegion(p));
+            if (root.shortcutOutside || root.trashDropRow >= 0 || (root.draggedModuleEntry ? !root.draggedModuleEntry.reorderable : dockOptions.taskSort)) {
                 root.dragDestination = root.dragIndex;
                 return;
             }

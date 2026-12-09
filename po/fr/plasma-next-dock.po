@@ -1130,3 +1130,6 @@ msgstr "Afficher les indicateurs du dock"
 
 msgid "Mount status dots are always visible."
 msgstr "Les pastilles d’état de montage restent toujours visibles."
+
+msgid "Unpin"
+msgstr "Désépingler"

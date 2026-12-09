@@ -1837,3 +1837,18 @@ CTest entries passed. The installed executable reported `1.01.00` with both
 pointed to that executable, the French translation was installed, and all
 72 tracked QML files compiled to bytecode. Earlier desktop checks on all six
 reference configurations are recorded in the [compatibility matrix](compatibility.md).
+
+## Drag shortcuts out of the dock
+
+On CachyOS with KWin Wayland, a temporary vertical dock held three pinned
+applications and one folder shortcut, with Trash disabled. Dragging a shortcut
+outside immediately closed the gap. The shortcut icon and the removal label
+followed the pointer outside the surface. Returning an armed application to
+the dock kept the launcher. Releasing outside removed the selected launcher
+or folder shortcut from the test profile. The folder still existed on disk.
+
+The Qt Quick tests cover an early release, re-entry after the delay, an armed
+release, neighbor spacing and in-dock reordering. All 19 CTest entries passed
+on CachyOS, and the gesture cases were rerun after handling a drag that starts
+with a single movement across the boundary. The staged install and bytecode
+compilation of all 72 tracked QML files passed.
