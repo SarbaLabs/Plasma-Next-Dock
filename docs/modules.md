@@ -121,11 +121,11 @@ preferences from context actions. This uses the same top-level merge as the
 settings window. To handle document drops, set `acceptsDocuments: true` on
 each eligible entry and implement `onDocumentsDropped: (entryId, urls) => …`.
 The host dispatches the validated URLs to the current entry at drop time.
-Folders uses a KIO copy job with normal conflict handling. Providers may also
+Entries can set `fileTransfer: true` to receive an optional third argument containing the negotiated source actions (`supported`), keyboard modifiers, popup parent window and global drop position. Folders uses these to offer a transfer menu and handles explicit Move, Copy and Link requests with KIO and file undo support. Providers may also
 set `acceptsDirectoryDrops` and handle `onDirectoriesDropped` to receive
 dock-wide drops containing only local directories. During the first two seconds an explicit
 document target takes precedence. After two seconds anywhere on the dock, the
-drag inserts shortcuts until it leaves the dock or ends. Reorderable directory
+drag inserts shortcuts until it leaves the dock or ends. Holding a transfer modifier over a folder still targets that directory. Reorderable directory
 entries open an insertion space as the pointer passes their centers.
 The second argument to `onDirectoriesDropped(urls, beforeId)` identifies the
 entry after the space; an empty ID appends. Empty or automatically sorted
@@ -151,7 +151,7 @@ to `media-eject`. Application and folder shortcuts use the drag-out gesture.
 A module entry can declare `localFileMove: true` alongside `acceptsDocuments`.
 The dock negotiates a move for that entry only when the source offers a move and
 supplies exclusively local file URLs. This also lets the module receive a local
-desktop file as data. Document opening, folder copying and launcher pinning on
+desktop file as data. Document opening, folder transfers and launcher pinning on
 other targets retain their existing actions.
 
 ## Removable media

@@ -9,7 +9,7 @@ DockModule {
         onEdited: options => provider.preferencesEdited(options)
     }
     entries: folders.rows.map(row => ({
-        id: row.url, popup: row.available, view: row.view, name: row.name, icon: row.icon, acceptsDocuments: row.available, reorderable: folders.manual,
+        id: row.url, popup: row.available, view: row.view, name: row.name, icon: row.icon, acceptsDocuments: row.available, fileTransfer: true, reorderable: folders.manual,
         actions: [
             {id: "open", text: i18n("Open folder"), enabled: row.available},
             {text: i18n("View contents as"), children: folders.views.map(v => ({id: "view-" + v.id, text: v.text, checked: row.view === v.id}))},
@@ -22,7 +22,7 @@ DockModule {
     onMoveRequested: (entryId, destinationId) => folders.move(entryId, folders.shortcuts.findIndex(item => item.url === destinationId))
     onDirectoriesDropped: (urls, beforeId) => folders.add(urls, beforeId)
     onActivated: entryId => folders.open(entryId)
-    onDocumentsDropped: (entryId, urls) => folders.copy(urls, entryId)
+    onDocumentsDropped: (entryId, urls, context) => folders.dropFiles(urls, entryId, context)
     onActionTriggered: (entryId, actionId) => {
         const row = folders.rows.find(item => item.url === entryId);
         if (!row) return;

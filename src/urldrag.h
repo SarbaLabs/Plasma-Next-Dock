@@ -30,6 +30,7 @@ inline void startLauncherDrag(QQuickWindow *window, const QUrl &url, const QStri
     const auto icon = QIcon::fromTheme(iconName, QIcon::fromTheme(QStringLiteral("application-x-executable")));
     queueUrlDrag(window, icon, Qt::CopyAction, [url, format](QMimeData *mime) {
         mime->setUrls({url});
+        mime->setData(QStringLiteral("application/x-pnd-launcher"), QByteArrayLiteral("1"));
         if (!format.isEmpty()) mime->setData(format, url.path().toUtf8());
     });
 }

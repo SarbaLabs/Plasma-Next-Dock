@@ -7,6 +7,8 @@
 #include <QQuickItem>
 #include <QTimer>
 
+class KModifierKeyInfo;
+
 class DockController : public QObject
 {
     Q_OBJECT
@@ -19,6 +21,7 @@ class DockController : public QObject
 public:
     explicit DockController(QQuickWindow *window = nullptr, QObject *parent = nullptr);
     ~DockController() override;
+    Q_INVOKABLE int dropModifiers() const;
     Q_INVOKABLE void captureDragRegion() { m_dragRegion = m_lastInput; }
     Q_INVOKABLE bool insideDragRegion(QPointF position, bool includeCurrent = false) const;
     Q_INVOKABLE void setStackMemberGrab(bool active) { m_stackMemberGrab = active; }
@@ -85,5 +88,7 @@ private:
     bool m_queued = false;
     QRegion m_lastInput;
     QRegion m_dragRegion;
+    Qt::KeyboardModifiers m_dropModifiers;
+    KModifierKeyInfo *m_modifierKeys = nullptr;
     bool m_shortcutCursor = false;
 };

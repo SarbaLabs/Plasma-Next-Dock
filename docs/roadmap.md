@@ -67,4 +67,4 @@ can target individual members. The maintainer validated the stack gestures. [Pin
 
 ## Next maintenance update
 
-Folder previews support native file drags in all views. Stack indicators follow the windows of every member. The maintainer also confirmed multi-dock and multi-monitor operation. [Desktop checks](testing.md#drag-files-from-folder-previews-and-stack-activity)
+Folder previews support native file drags in all views. Folder shortcuts offer copy, move and link actions with KDE keyboard modifiers. Stack indicators follow the windows of every member. The maintainer also confirmed multi-dock and multi-monitor operation. [Desktop checks](testing.md#drag-files-from-folder-previews-and-stack-activity)

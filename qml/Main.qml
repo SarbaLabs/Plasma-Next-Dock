@@ -1290,12 +1290,15 @@ Item {
         }
         directoryReceiver: typeof dockModules === "undefined" ? null : dockModules
         readonly property bool hasTrash: typeof dockModules !== "undefined" && dockModules.entries.some(entry => entry.moduleId === "org.sarbalabs.trash")
-        hasLocalMoveTarget: typeof dockModules !== "undefined" && dockModules.entries.some(entry => entry.localFileMove)
+        hasLocalFileTarget: typeof dockModules !== "undefined" && dockModules.entries.some(entry => entry.localFileMove || entry.fileTransfer)
         moduleEntryAt: point => repeater.slotAt(root.taskAt(point, false))?.entry
-        moduleDrop: (point, urls) => {
+        readModifiers: () => dockController.dropModifiers()
+        moduleDrop: (point, urls, context) => {
             const entry = moduleEntryAt(point);
             if (entry?.acceptsDocuments === undefined) return undefined;
-            return entry.acceptsDocuments && dockModules.dropDocuments(entry.moduleId, entry.id, urls);
+            if (context && modulePopup.item?.visible)
+                context.window = modulePopup.item.contextAnchor.Window.window;
+            return entry.acceptsDocuments && dockModules.dropDocuments(entry.moduleId, entry.id, urls, context || {});
         }
         // Resolve launcher aliases once per drag, outside the pointer-motion path.
         readonly property var pinnedIds: kind === "applications"

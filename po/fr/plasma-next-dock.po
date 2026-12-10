@@ -1162,3 +1162,12 @@ msgstr "Ajouter au groupe"
 
 msgid "Group name"
 msgstr "Nom du groupe"
+
+msgid "Move Into New Folder"
+msgstr "Déplacer dans un nouveau dossier"
+
+msgid "Folder name:"
+msgstr "Nom du dossier :"
+
+msgid "New Folder"
+msgstr "Nouveau dossier"

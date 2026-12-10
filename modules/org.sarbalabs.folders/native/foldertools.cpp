@@ -12,7 +12,7 @@
 #include <KDesktopFile>
 #include <KFileItem>
 #include <KIconDialog>
-#include <KIO/CopyJob>
+#include "folderdrop.h"
 #include <KIO/OpenUrlJob>
 #include <KIO/JobUiDelegateFactory>
 
@@ -113,11 +113,15 @@ public:
         job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
         job->start();
     }
-    Q_INVOKABLE void copy(const QList<QUrl> &urls, const QUrl &destination)
+    Q_INVOKABLE void dropFiles(const QList<QUrl> &urls, const QUrl &destination, const QVariantMap &context)
     {
         if (urls.isEmpty() || directory(destination).isEmpty()) return;
-        auto *job = KIO::copy(urls, destination);
-        job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
+        auto *window = qobject_cast<QWindow *>(context.value("window").value<QObject *>());
+        if (!window) return;
+        // Opening a menu inside Qt Quick's drop delivery can destroy its current grabber.
+        QMetaObject::invokeMethod(window, [urls, destination, context, window] {
+            handleFolderDrop(urls, destination, context, window);
+        }, Qt::QueuedConnection);
     }
     Q_INVOKABLE void chooseFolder()
     {
