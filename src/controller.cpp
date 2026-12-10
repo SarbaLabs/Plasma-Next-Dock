@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "controller.h"
 #include "backgroundeffects.h"
+#include <KModifierKeyInfo>
 #include <QMouseEvent>
 #include <QGuiApplication>
 #include <QIcon>
@@ -91,7 +92,26 @@ void DockController::attachPointerWindow(QQuickWindow *window)
     m_pointerWindow = window;
     m_pointerPresent = false;
     updatePointerHover();
-    if (window) window->installEventFilter(this);
+    if (window) {
+        window->installEventFilter(this);
+        if (!m_modifierKeys && QGuiApplication::platformName().startsWith(QLatin1String("wayland")))
+            m_modifierKeys = new KModifierKeyInfo(this);
+    }
+}
+int DockController::dropModifiers() const
+{
+    // Wayland sends keyboard input to the source application during a drag.
+    // KWin's modifier state also works when the external source still has focus.
+    auto modifiers = m_dropModifiers;
+    if (m_modifierKeys) {
+        auto update = [&](Qt::Key key, Qt::KeyboardModifier flag) {
+            if (m_modifierKeys->knowsKey(key))
+                modifiers.setFlag(flag, m_modifierKeys->isKeyPressed(key) || m_modifierKeys->isKeyLatched(key) || m_modifierKeys->isKeyLocked(key));
+        };
+        update(Qt::Key_Control, Qt::ControlModifier);
+        update(Qt::Key_Shift, Qt::ShiftModifier);
+    }
+    return modifiers;
 }
 bool DockController::eventFilter(QObject *watched, QEvent *event)
 {
@@ -100,6 +120,12 @@ bool DockController::eventFilter(QObject *watched, QEvent *event)
     if (watched != m_pointerWindow || !m_pointerTarget) return false;
     QPointF position;
     switch (event->type()) {
+    case QEvent::DragEnter:
+    case QEvent::DragMove:
+    case QEvent::Drop:
+        // Qt Quick exposes the offered actions but omits the event modifiers.
+        m_dropModifiers = static_cast<QDropEvent *>(event)->modifiers();
+        return false;
     case QEvent::Enter:
         position = static_cast<QEnterEvent *>(event)->position();
         break;
@@ -291,8 +317,11 @@ bool DockController::filterPopupEvent(QObject *watched, QEvent *event)
     // event in screen coordinates even when Qt forwards it to the other window.
     if (m_stackMemberGrab) {
         const bool released = event->type() == QEvent::MouseButtonRelease && mouse->button() == Qt::LeftButton;
-        if (released || (event->type() == QEvent::MouseMove && mouse->buttons().testFlag(Qt::LeftButton)))
+        if (released || (event->type() == QEvent::MouseMove && mouse->buttons().testFlag(Qt::LeftButton))) {
             Q_EMIT stackMemberPointer(mouse->globalPosition(), released);
+            // Leave the release to Quick so its button and handler can reset.
+            return !released;
+        }
         return false;
     }
     if (watched != m_modulePopup || !m_pointerWindow) return false;

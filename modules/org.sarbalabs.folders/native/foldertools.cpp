@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "foldercontents.h"
+#include "urldrag.h"
+#include <KUrlMimeData>
 #include <KIO/ApplicationLauncherJob>
 #include <KService>
 #include <QQmlExtensionPlugin>
@@ -10,7 +12,7 @@
 #include <KDesktopFile>
 #include <KFileItem>
 #include <KIconDialog>
-#include <KIO/CopyJob>
+#include "folderdrop.h"
 #include <KIO/OpenUrlJob>
 #include <KIO/JobUiDelegateFactory>
 
@@ -80,6 +82,19 @@ public:
         job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
         job->start();
     }
+    Q_INVOKABLE void dragItem(QQuickWindow *window, const QUrl &url, const QVariant &decoration)
+    {
+        if (!window || !url.isLocalFile()) return;
+        const QFileInfo info(url.toLocalFile());
+        if (!info.exists() && !info.isSymLink()) return;
+        auto icon = qvariant_cast<QIcon>(decoration);
+        if (icon.isNull()) icon = QIcon::fromTheme(decoration.toString(),
+            QIcon::fromTheme(info.isDir() ? QStringLiteral("folder") : QStringLiteral("unknown")));
+        queueUrlDrag(window, icon, Qt::CopyAction | Qt::MoveAction | Qt::LinkAction, [url](QMimeData *mime) {
+            mime->setUrls({url});
+            KUrlMimeData::exportUrlsToPortal(mime);
+        });
+    }
     Q_INVOKABLE void openItem(const QUrl &url)
     {
         if (!url.isLocalFile() || !QFileInfo::exists(url.toLocalFile())) return;
@@ -98,11 +113,15 @@ public:
         job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
         job->start();
     }
-    Q_INVOKABLE void copy(const QList<QUrl> &urls, const QUrl &destination)
+    Q_INVOKABLE void dropFiles(const QList<QUrl> &urls, const QUrl &destination, const QVariantMap &context)
     {
         if (urls.isEmpty() || directory(destination).isEmpty()) return;
-        auto *job = KIO::copy(urls, destination);
-        job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
+        auto *window = qobject_cast<QWindow *>(context.value("window").value<QObject *>());
+        if (!window) return;
+        // Opening a menu inside Qt Quick's drop delivery can destroy its current grabber.
+        QMetaObject::invokeMethod(window, [urls, destination, context, window] {
+            handleFolderDrop(urls, destination, context, window);
+        }, Qt::QueuedConnection);
     }
     Q_INVOKABLE void chooseFolder()
     {

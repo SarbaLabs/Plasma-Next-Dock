@@ -64,3 +64,7 @@ The maintainer validated the per-folder views, including the tilted Fan captions
 
 Pinned launchers can share a named, scrollable grid per dock. Both incoming and pinned applications can form or join a group with a one-second center hover. A member can be dragged back between dock pins or unpinned by holding it outside both surfaces. Document drags
 can target individual members. The maintainer validated the stack gestures. [Pinned application group checks](testing.md#pinned-application-groups)
+
+## 1.01.11 source release
+
+Folder previews support native file drags in all views. Folder shortcuts offer copy, move and link actions with KDE keyboard modifiers. Stack indicators follow the windows of every member. The update also restores startup and stack-member dragging on Qt 6.8. The maintainer confirmed multi-dock and multi-monitor operation. [Release notes and source archives](https://github.com/SarbaLabs/Plasma-Next-Dock/releases/tag/v1.01.11) · [Desktop checks](testing.md#drag-files-from-folder-previews-and-stack-activity)

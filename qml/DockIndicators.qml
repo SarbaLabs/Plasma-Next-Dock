@@ -23,11 +23,14 @@ Item {
     Kirigami.Theme.colorGroup: Kirigami.Theme.Active
     property color dominantColor: "transparent"
     readonly property int mode: Logic.mode(configuration)
-    readonly property bool running: !!task.IsWindow || !!task.IsGroupParent
-    readonly property int windowCount: Logic.count(running, !!task.IsGroupParent, task.ChildCount)
+    property var stack: null
+    readonly property bool running: stack ? stack.windowCount > 0 : !!task.IsWindow || !!task.IsGroupParent
+    readonly property bool activeWindow: stack ? stack.activeIndex >= 0 : !!task.IsActive
+    readonly property int windowCount: stack ? stack.windowCount : Logic.count(running, !!task.IsGroupParent, task.ChildCount)
     readonly property bool decorations: enabledForModule && Logic.nativeEnabled(configuration.taskDecorations, mode, false)
     readonly property bool groupSymbol: enabledForModule && Logic.nativeEnabled(configuration.nativeGroupIndicator, mode, false) && windowCount > 1
-    readonly property string state: task.IsDemandingAttention ? "attention" : task.IsActive ? "focus" : task.IsMinimized ? "minimized" : running ? "normal" : "launcher"
+    readonly property string state: (stack ? stack.attention : task.IsDemandingAttention) ? "attention" : activeWindow ? "focus"
+        : (stack ? stack.allMinimized : task.IsMinimized) ? "minimized" : running ? "normal" : "launcher"
     function prefixesFor(state) { return [["south-", "north-", "west-", "east-"][edge] + state, state]; }
     readonly property var prefixes: hovered ? prefixesFor(state + "-hover").concat(prefixesFor("hover"), prefixesFor(state)) : prefixesFor(state)
     readonly property real framePadX: edge < 2 ? padding / 2 : padding
@@ -57,15 +60,15 @@ Item {
             effectiveEdge: root.edge
             horizontalPadding: root.padding; verticalPadding: root.padding
             windowCount: root.windowCount
-            activeIndex: state.activeIndex
-            minimizedWindows: state.minimizedWindows
+            activeIndex: root.stack ? root.stack.activeIndex : state.activeIndex
+            minimizedWindows: root.stack ? root.stack.minimizedWindows : state.minimizedWindows
             hovered: root.hovered
             dominantColor: root.dominantColor
             readonly property IndicatorTaskState state: IndicatorTaskState {
                 tasksModel: root.tasksModel
                 taskIndex: root.taskIndex
                 minimizedRole: TaskManager.AbstractTasksModel.IsMinimized
-                enabled: true
+                enabled: !root.stack
                 grouped: !!root.task.IsGroupParent
                 active: !!root.task.IsActive
                 minimized: !!root.task.IsMinimized

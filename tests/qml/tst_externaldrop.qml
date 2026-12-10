@@ -102,7 +102,7 @@ TestCase {
     }
     function test_localMoveTarget() {
         const drop = createTemporaryObject(dropComponent, test);
-        drop.hasLocalMoveTarget = true;
+        drop.hasLocalFileTarget = true;
         let busy = false;
         drop.moduleEntryAt = point => point.x > 200 ? {localFileMove: true, acceptsDocuments: !busy} : null;
         let moves = 0;
@@ -139,6 +139,49 @@ TestCase {
         verify(!drop.commit(["file:///tmp/local.desktop"], app));
         compare(moves, 3);
         compare(fakeTasks.opens, 0);
+    }
+    function test_folderTransferModifiers() {
+        const drop = createTemporaryObject(dropComponent, test);
+        const folder = Qt.point(220, 40), urls = ["file:///tmp"];
+        const offered = Qt.CopyAction | Qt.MoveAction;
+        let modifiers = Qt.NoModifier, received = null;
+        drop.readModifiers = () => modifiers;
+        drop.moduleEntryAt = () => ({fileTransfer: true, acceptsDocuments: true});
+        drop.directoryReceiver = {acceptsDirectories: () => true};
+        drop.moduleDrop = (point, files, context) => { received = context; return true; };
+        for (const [keys, wireAction] of [[Qt.NoModifier, Qt.CopyAction], [Qt.ShiftModifier, Qt.MoveAction],
+            [Qt.ControlModifier, Qt.CopyAction], [Qt.ControlModifier | Qt.ShiftModifier, Qt.CopyAction]]) {
+            verify(drop.begin(urls, folder));
+            modifiers = keys;
+            // Even after the shortcut dwell, an explicit transfer remains possible.
+            drop.folderInsertion = keys !== Qt.NoModifier;
+            compare(drop.actionAt(folder, offered), wireAction);
+            verify(drop.commit(urls, folder, offered));
+            compare(received.modifiers, keys);
+            compare(received.supported, offered);
+        }
+        modifiers = Qt.ShiftModifier;
+        verify(drop.begin(urls, folder));
+        compare(drop.actionAt(folder, Qt.CopyAction), Qt.IgnoreAction);
+        verify(!drop.commit(urls, folder, Qt.CopyAction));
+        modifiers = Qt.NoModifier;
+        verify(drop.begin(urls, folder));
+        compare(drop.actionAt(folder, Qt.MoveAction), Qt.IgnoreAction);
+    }
+    function test_desktopFileAndMenuLauncherOnFolder() {
+        const drop = createTemporaryObject(dropComponent, test);
+        const point = Qt.point(220, 40), urls = [testLauncherUrls[0]];
+        drop.moduleEntryAt = () => ({fileTransfer: true, acceptsDocuments: true});
+        let transfers = 0;
+        drop.moduleDrop = () => { ++transfers; return true; };
+        verify(drop.begin(urls, point));
+        compare(drop.preview, null);
+        verify(drop.commit(urls, point));
+        compare(transfers, 1);
+        verify(drop.begin(urls, point, false, true));
+        verify(drop.commit(urls, point));
+        compare(transfers, 1);
+        compare(fakeSource.pins, ["applications:First.desktop"]);
     }
     function test_directoryRouting() {
         const drop = createTemporaryObject(dropComponent, test);

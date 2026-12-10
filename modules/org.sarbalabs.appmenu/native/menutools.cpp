@@ -10,7 +10,7 @@
 #include <KSharedConfig>
 #include <KSycoca>
 #include <QCollator>
-#include "launcherdrag.h"
+#include "urldrag.h"
 #include <QGuiApplication>
 #include <QIcon>
 #include <QProcess>

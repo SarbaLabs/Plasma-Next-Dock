@@ -183,7 +183,7 @@ bool ModuleManager::insertDirectories(const QString &moduleId, const QString &be
     return false;
 }
 
-bool ModuleManager::dropDocuments(const QString &moduleId, const QString &entryId, const QList<QUrl> &urls)
+bool ModuleManager::dropDocuments(const QString &moduleId, const QString &entryId, const QList<QUrl> &urls, const QVariantMap &context)
 {
     auto *module = m_instances.value(moduleId);
     if (!module || urls.isEmpty()) return false;
@@ -191,7 +191,7 @@ bool ModuleManager::dropDocuments(const QString &moduleId, const QString &entryI
         const auto entry = value.toMap();
         if (entry.value("moduleId") == moduleId && entry.value("id") == entryId
             && entry.value("enabled", true).toBool() && entry.value("acceptsDocuments").toBool()) {
-            Q_EMIT module->documentsDropped(entryId, urls);
+            Q_EMIT module->documentsDropped(entryId, urls, context);
             return true;
         }
     }

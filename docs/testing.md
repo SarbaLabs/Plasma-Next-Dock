@@ -1889,3 +1889,15 @@ On a live vertical CachyOS dock, dragging a stack member displayed its icon on t
 On 10 December 2026, the source archive for release candidate `6d902da` was extracted on CachyOS and installed with `./install.sh` into an empty temporary prefix. All 19 CTest entries passed, and all 77 QML files in the archive compiled to bytecode. Both version flags reported `plasma-next-dock 1.01.10`. The installed executable listed all five bundled modules, the desktop entry pointed to that executable, and the French translation was present.
 
 The five guide screenshots were taken in an isolated KWin Wayland session using sample folders and launchers. They show each folder view, the open application stack and the Unpin cursor. Local guide links, section anchors and image paths were checked in the extracted tree.
+
+## Drag files from folder previews and stack activity
+
+On CachyOS and Debian 13.7 with KWin Wayland, a separate application received the original path of a text file dragged from a fan caption, including its spaces and accented character. Dragging a PNG from Grid onto a pinned test application passed that file to the launcher. Dropping a subdirectory from List onto another dock folder copied it and preserved the original. The fixtures used temporary directories.
+
+With Dolphin as the stack anchor, opening only Kate lit the mosaic’s indicator. The model regression test also covers focus, minimization, grouped child windows, attention requests and the last window closing. The maintainer separately confirmed multi-dock and multi-monitor operation on their desktop.
+
+On Debian, dragging a file from List into a Dolphin window offered the usual transfer actions. Choosing Copy produced a byte-identical file and kept the source. Qt 6.8 checks also caught a reserved QML identifier at startup and a lost pointer grab when pulling a member out of a stack. With the fixes installed, dragging Kate out opened a gap between the chosen pins, releasing inserted it there, and holding it over the mosaic grouped it again.
+
+All 19 CTest entries passed on each system, all 77 tracked QML files compiled to bytecode with each system’s Qt, and both staged installations completed.
+
+Unmodified folder drops now offer a choice of transfer. On CachyOS, Copy Here copied a file dragged from the dock's List view. Real Dolphin-to-dock drags on both CachyOS and Debian 13.7 verified the source and destination after Ctrl (copy), Shift (move), and Ctrl+Shift (symbolic link). Escape cancelled the menu. Holding Ctrl over a folder for longer than the two-second insertion dwell still copied the subfolder and its contents. On Debian, Move Into New Folder also created the named directory and moved a single file into it. Qt 6.8 can display the first external drop menu in the middle of the screen before the dock receives its first pointer press.

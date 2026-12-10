@@ -16,6 +16,10 @@ TestCase {
                 tryCompare(popup,"view",mode === "auto" ? "grid" : mode);
                 tryVerify(() => popup.shown + popup.remainder === 40);
                 verify(popup.remainder > 0);
+                const first = findChild(popup, "folderPreviewEntry0");
+                verify(first && first.file && !first.last);
+                const dolphin = findChild(popup, "folderPreviewEntry" + popup.shown);
+                verify(dolphin && dolphin.last);
                 if (mode === "fan") {
                     verify(popup.shown <= 11);
                     popup.width = popup.preferredSize.width;

@@ -24,13 +24,15 @@ Choose a system color to follow the desktop theme, or pick a fixed color. **Thic
 
 - **Applications menu.** Browse categories and subfolders, search, or keep frequently used applications in Favorites. Drag favorites to reorder them or drag an application onto the dock to pin it.
 - **Unpinned applications.** Show running applications that have no launcher on this dock. Configure sorting from the module’s context menu. Drag one of its applications into the pinned area to keep it.
-- **Folders.** Add a directory from Dolphin. Drop files on an existing folder shortcut to copy them into it. To insert a new folder shortcut at a specific position, hold the dragged folder over the dock for two seconds, then drop it in the gap. In manual sort mode, you can reorder shortcuts on the dock. [Choose how a folder opens](#preview-a-folder).
+- **Folders.** Add a directory from Dolphin. Drop files or folders on an existing folder shortcut to choose Move Here, Copy Here or Link Here. Hold **Shift** to move directly, **Ctrl** to copy, or **Ctrl+Shift** to link. Choose **Move Into New Folder** to name a new directory inside the target and move the dropped items there. To insert a new folder shortcut at a specific position, hold the dragged folder over the dock for two seconds, then drop it in the gap. In manual sort mode, you can reorder shortcuts on the dock. [Choose how a folder opens](#preview-a-folder).
 - **Trash.** Drop external files here to move them to Trash.
 - **Removable media.** USB sticks and external disks show one entry per usable volume, with its mount state. Inserted optical discs use a disc icon. On a mounted data disc, **Unmount** leaves it in the drive and **Eject** asks KDE to unmount it and open the tray. An attached ISO image also appears as a disc. **Unmount** closes its filesystem. **Eject** detaches the image from the system and leaves the ISO file on disk. A disc without a filesystem has no mount action or mount indicator. Drag a mounted volume onto Trash to unmount it. For an unmounted volume, the dock offers safe removal when the device is eligible.
 
 ## Preview a folder
 
 Right-click a folder shortcut and choose its view, or change it in the Folders module settings. Each shortcut remembers its own choice. Click an entry in the preview to open it. The final action opens the directory in Dolphin and tells you how many more entries there are when the preview is full.
+
+Drag a file or subfolder by its icon or name in any of the three views. Its icon or thumbnail follows the pointer. Drop it in a Dolphin folder, in an open application that accepts files, or on a dock launcher to open it with that application. The entry stays in the preview while you drag. The destination handles the drop and the preview follows any changes to the directory.
 
 **Fan** spreads files and folders out from the shortcut. The icons and their captions tilt together, leaving the desktop visible between them. Captions follow the dock background, border, shadow and optional blur.
 
@@ -50,7 +52,7 @@ Drag a launcher from the applications menu, running applications or the dock ont
 
 ![A named Workbench stack with four applications and its mosaic visible on the dock](images/application-stack.png)
 
-Click the mosaic to open the grid. Edit the name at the top, drag the members to reorder them or click one to launch it. To open a document with a particular application, drag the file over the mosaic, wait for the grid to open, then drop it on the highlighted member. Hold near a scrollable edge to reach more applications.
+The indicator under a stack reflects the open windows of all its members, including when its first application is closed. Click the mosaic to open the grid. Edit the name at the top, drag the members to reorder them or click one to launch it. To open a document with a particular application, drag the file over the mosaic, wait for the grid to open, then drop it on the highlighted member. Hold near a scrollable edge to reach more applications.
 
 To move a member back to the dock, drag it from the grid and release in the gap where you want it pinned. In automatic sorting modes the selected order determines its position. If a stack has only one application left, it becomes an ordinary pin.
 
