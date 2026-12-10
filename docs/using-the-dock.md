@@ -32,6 +32,8 @@ Choose a system color to follow the desktop theme, or pick a fixed color. **Thic
 
 Right-click a folder shortcut and choose its view, or change it in the Folders module settings. Each shortcut remembers its own choice. Click an entry in the preview to open it. The final action opens the directory in Dolphin and tells you how many more entries there are when the preview is full.
 
+Drag a file or subfolder by its icon or name in any of the three views. Its icon or thumbnail follows the pointer. Drop it in a Dolphin folder, in an open application that accepts files, or on a dock launcher to open it with that application. The entry stays in the preview while you drag. The destination handles the drop and the preview follows any changes to the directory.
+
 **Fan** spreads files and folders out from the shortcut. The icons and their captions tilt together, leaving the desktop visible between them. Captions follow the dock background, border, shadow and optional blur.
 
 ![A fan of four entries with Open in Dolphin at the tip](images/folder-fan.png)
@@ -50,7 +52,7 @@ Drag a launcher from the applications menu, running applications or the dock ont
 
 ![A named Workbench stack with four applications and its mosaic visible on the dock](images/application-stack.png)
 
-Click the mosaic to open the grid. Edit the name at the top, drag the members to reorder them or click one to launch it. To open a document with a particular application, drag the file over the mosaic, wait for the grid to open, then drop it on the highlighted member. Hold near a scrollable edge to reach more applications.
+The indicator under a stack reflects the open windows of all its members, including when its first application is closed. Click the mosaic to open the grid. Edit the name at the top, drag the members to reorder them or click one to launch it. To open a document with a particular application, drag the file over the mosaic, wait for the grid to open, then drop it on the highlighted member. Hold near a scrollable edge to reach more applications.
 
 To move a member back to the dock, drag it from the grid and release in the gap where you want it pinned. In automatic sorting modes the selected order determines its position. If a stack has only one application left, it becomes an ordinary pin.
 

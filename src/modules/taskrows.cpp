@@ -60,14 +60,20 @@ void TaskRows::setTaskModel(QAbstractItemModel *model)
                                "VirtualDesktops", "IsOnAllVirtualDesktops", "LastActivated", "WinIdList", "LauncherUrlWithoutIcon", "LauncherUrl"}) {
             if (m_roles.contains(key)) m_candidateRoles.insert(m_roles.value(key));
         }
+        QSet<int> stackStateRoles;
+        for (const auto key : {"IsWindow", "IsActive", "IsMinimized", "IsDemandingAttention"}) {
+            if (m_roles.contains(key)) stackStateRoles.insert(m_roles.value(key));
+        }
         m_connections << connect(model, &QAbstractItemModel::rowsInserted, this, &TaskRows::queueRefresh)
             << connect(model, &QAbstractItemModel::rowsRemoved, this, &TaskRows::queueRefresh)
             << connect(model, &QAbstractItemModel::rowsMoved, this, &TaskRows::queueRefresh)
             << connect(model, &QAbstractItemModel::modelReset, this, &TaskRows::queueRefresh)
             << connect(model, &QAbstractItemModel::layoutChanged, this, &TaskRows::queueRefresh)
             << connect(model, &QAbstractItemModel::dataChanged, this,
-                [this](const QModelIndex &first, const QModelIndex &, const QList<int> &roles) {
+                [this, stackStateRoles](const QModelIndex &first, const QModelIndex &, const QList<int> &roles) {
                     // Geometry, hover and badge changes do not change module membership or order.
+                    if (!m_stackByLauncher.isEmpty() && (roles.isEmpty() || std::any_of(roles.begin(), roles.end(),
+                        [&](int role) { return stackStateRoles.contains(role); }))) { queueRefresh(); return; }
                     if (!first.parent().isValid() && (roles.isEmpty() || std::any_of(roles.begin(), roles.end(),
                         [this](int role) { return m_candidateRoles.contains(role); }))) queueRefresh();
                 });
@@ -226,8 +232,18 @@ void TaskRows::refreshStacks()
     QHash<QPersistentModelIndex, QVariantMap> leaders;
     QSet<QPersistentModelIndex> hidden;
     QHash<QString, QPersistentModelIndex> representatives;
-    QHash<QString, QVariantList> windowRows;
-    QHash<QString, QStringList> windowIds;
+    // A stack keeps its launcher anchor, but its indicator represents all
+    // member windows, including native grouped children and minimized windows.
+    struct Windows {
+        QVariantList rows;
+        QStringList ids;
+        QVariantList minimized;
+        int count = 0;
+        int active = -1;
+        bool allMinimized = true;
+        bool attention = false;
+    };
+    QHash<QString, Windows> windows;
     for (int i = 0; !m_stackByLauncher.isEmpty() && m_tasks && i < m_tasks->rowCount(); ++i) {
         const auto row = m_tasks->index(i, 0);
         if (!pinned(row)) continue;
@@ -236,9 +252,21 @@ void TaskRows::refreshStacks()
         if (stack == m_stackByLauncher.cend()) continue;
         const auto id = stack->value("id").toString();
         const auto ids = row.data(m_roles.value("WinIdList", -1)).toList();
+        auto &state = windows[id];
         if (!ids.isEmpty()) {
-            windowRows[id].append(i);
-            for (const auto &win : ids) windowIds[id].append(win.toString());
+            state.rows.append(i);
+            for (const auto &win : ids) state.ids.append(win.toString());
+        }
+        const int children = m_tasks->rowCount(row);
+        const int count = children ? children : std::max(int(ids.size()), int(row.data(m_roles.value("IsWindow", -1)).toBool()));
+        for (int j = 0; j < count; ++j) {
+            const auto window = children ? m_tasks->index(j, 0, row) : row;
+            const bool minimized = window.data(m_roles.value("IsMinimized", -1)).toBool();
+            if (window.data(m_roles.value("IsActive", -1)).toBool()) state.active = state.count;
+            state.allMinimized &= minimized;
+            state.attention |= window.data(m_roles.value("IsDemandingAttention", -1)).toBool();
+            if (state.minimized.size() < 8) state.minimized.append(minimized);
+            ++state.count;
         }
         if (representatives.contains(id)) {
             const auto previous = representatives.value(id);
@@ -255,13 +283,20 @@ void TaskRows::refreshStacks()
     }
     for (auto it = representatives.cbegin(); it != representatives.cend(); ++it) {
         auto &group = leaders[it.value()];
-        group["windowRows"] = windowRows.value(it.key());
-        group["windowIds"] = windowIds.value(it.key());
+        const auto &state = windows[it.key()];
+        group["windowRows"] = state.rows;
+        group["windowIds"] = state.ids;
+        group["windowCount"] = state.count;
+        group["activeIndex"] = state.active;
+        group["minimizedWindows"] = state.minimized;
+        group["allMinimized"] = state.count > 0 && state.allMinimized;
+        group["attention"] = state.attention;
     }
     if (leaders == m_stackLeaders && hidden == m_stackHidden) return;
+    const bool membershipChanged = hidden != m_stackHidden;
     m_stackHidden.swap(hidden);
     m_stackLeaders.swap(leaders);
-    invalidate();
+    if (membershipChanged) invalidate();
     if (rowCount()) Q_EMIT dataChanged(index(0, 0), index(rowCount()-1, 0), {stackRole});
 }
 

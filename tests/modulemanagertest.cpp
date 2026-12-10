@@ -120,6 +120,57 @@ private Q_SLOTS:
         QCOMPARE(rows.rowCount(),3);
     }
 
+    void stackIndicatorTracksOtherMembers()
+    {
+        enum Role { Launcher = Qt::UserRole + 1, Url, Pinned, Window, Active, Minimized, Attention, Ids };
+        ModuleManager manager({});
+        QStandardItemModel tasks;
+        tasks.setItemRoleNames({{Launcher,"IsLauncher"}, {Url,"LauncherUrl"}, {Pinned,"HasLauncher"},
+            {Window,"IsWindow"}, {Active,"IsActive"}, {Minimized,"IsMinimized"},
+            {Attention,"IsDemandingAttention"}, {Ids,"WinIdList"}});
+        QStringList pins;
+        for (const auto &name : {"Dolphin","Kate","Konsole"}) {
+            pins << QStringLiteral("applications:%1.desktop").arg(name);
+            auto *pin = new QStandardItem;
+            pin->setData(true, Launcher);
+            pin->setData(QUrl(pins.last()), Url);
+            tasks.appendRow(pin);
+        }
+        TaskRows rows(&manager);
+        rows.setTaskModel(&tasks);
+        rows.setStacks({QVariantMap{{"id","editors"}, {"anchor",pins.first()}, {"members",pins}}});
+        const int role = rows.roleNames().key("launcherStack");
+        const auto stack = [&] { return rows.index(0,0).data(role).toMap(); };
+        QCOMPARE(stack()["windowCount"].toInt(), 0);
+        auto *kate = tasks.item(1);
+        kate->setData(false, Launcher);
+        kate->setData(true, Pinned);
+        kate->setData(true, Window);
+        kate->setData(QVariantList{42}, Ids);
+        kate->setData(true, Active);
+        QTRY_COMPARE(stack()["windowCount"].toInt(), 1);
+        QCOMPARE(rows.nativeRow(0), 0);
+        QCOMPARE(stack()["activeIndex"].toInt(), 0);
+        kate->setData(false, Active);
+        kate->setData(true, Minimized);
+        QTRY_VERIFY(stack()["allMinimized"].toBool());
+        QCOMPARE(stack()["activeIndex"].toInt(), -1);
+
+        for (int i = 0; i < 2; ++i) kate->appendRow(new QStandardItem);
+        kate->child(0)->setData(true, Minimized);
+        kate->child(1)->setData(true, Active);
+        QTRY_COMPARE(stack()["windowCount"].toInt(), 2);
+        QCOMPARE(stack()["minimizedWindows"].toList(), (QVariantList{true, false}));
+        QCOMPARE(stack()["activeIndex"].toInt(), 1);
+        kate->child(1)->setData(true, Attention);
+        QTRY_VERIFY(stack()["attention"].toBool());
+        kate->removeRows(0, 2);
+        kate->setData(false, Window);
+        kate->setData(QVariantList{}, Ids);
+        kate->setData(true, Launcher);
+        QTRY_COMPARE(stack()["windowCount"].toInt(), 0);
+    }
+
     void moduleBoundariesAndBlockOrder()
     {
         install("zones", id);

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "foldercontents.h"
+#include "urldrag.h"
+#include <KUrlMimeData>
 #include <KIO/ApplicationLauncherJob>
 #include <KService>
 #include <QQmlExtensionPlugin>
@@ -79,6 +81,19 @@ public:
         auto *job = new KIO::OpenUrlJob(url, QStringLiteral("inode/directory"));
         job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
         job->start();
+    }
+    Q_INVOKABLE void dragItem(QQuickWindow *window, const QUrl &url, const QVariant &decoration)
+    {
+        if (!window || !url.isLocalFile()) return;
+        const QFileInfo info(url.toLocalFile());
+        if (!info.exists() && !info.isSymLink()) return;
+        auto icon = qvariant_cast<QIcon>(decoration);
+        if (icon.isNull()) icon = QIcon::fromTheme(decoration.toString(),
+            QIcon::fromTheme(info.isDir() ? QStringLiteral("folder") : QStringLiteral("unknown")));
+        queueUrlDrag(window, icon, Qt::CopyAction | Qt::MoveAction | Qt::LinkAction, [url](QMimeData *mime) {
+            mime->setUrls({url});
+            KUrlMimeData::exportUrlsToPortal(mime);
+        });
     }
     Q_INVOKABLE void openItem(const QUrl &url)
     {

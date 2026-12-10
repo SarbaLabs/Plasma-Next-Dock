@@ -60,6 +60,26 @@ Item {
         else if (contents.entries[index]) tools.openItem(contents.entries[index].url);
         dismiss();
     }
+    // Both the tilted fan and the rectangular views use the platform drag
+    // threshold. The final Dolphin action remains an ordinary button.
+    component PreviewButton: Controls.ItemDelegate {
+        required property int index
+        objectName: "folderPreviewEntry" + index
+        readonly property var file: contents.entries[index]
+        readonly property bool last: index === root.shown
+        property bool consumedPress: false
+        onPressed: consumedPress = false
+        onClicked: if (!consumedPress) root.openEntry(index)
+        DragHandler {
+            target: null
+            enabled: !parent.last && !!parent.file
+            acceptedButtons: Qt.LeftButton
+            onActiveChanged: if (active) {
+                parent.consumedPress = true;
+                tools.dragItem(parent.Window.window, parent.file.url, parent.file.icon);
+            }
+        }
+    }
     onPreferredSizeChanged: Qt.callLater(shapeChanged)
     Controls.Label {
         visible: root.view === "grid"
@@ -73,11 +93,8 @@ Item {
         model: root.shaped ? root.shown + 1 : 0
         onItemAdded: Qt.callLater(root.shapeChanged)
         onItemRemoved: Qt.callLater(root.shapeChanged)
-        delegate: Controls.ItemDelegate {
+        delegate: PreviewButton {
             id: fanButton
-            required property int index
-            readonly property var file: contents.entries[index]
-            readonly property bool last: index === root.shown
             readonly property real progress: index / Math.max(1, root.shown)
             readonly property real bend: Math.pow(progress, 1.65)
             readonly property alias caption: tag
@@ -160,7 +177,6 @@ Item {
                     }
                 }
             }
-            onClicked: root.openEntry(index)
             onXChanged: Qt.callLater(root.shapeChanged)
             onYChanged: Qt.callLater(root.shapeChanged)
         }
@@ -168,11 +184,8 @@ Item {
     Repeater {
         id: tiles
         model: root.shaped ? 0 : root.shown + 1
-        delegate: Controls.ItemDelegate {
+        delegate: PreviewButton {
             id: button
-            required property int index
-            readonly property bool last: index === root.shown
-            readonly property var file: contents.entries[index]
             readonly property bool grid: root.view === "grid"
             readonly property string title: last ? root.more : file?.name || ""
             width: grid ? root.width / root.columns : root.width
@@ -207,7 +220,6 @@ Item {
                 }
             }
             padding: grid ? 4 : 3
-            onClicked: root.openEntry(index)
         }
     }
 }

@@ -291,8 +291,11 @@ bool DockController::filterPopupEvent(QObject *watched, QEvent *event)
     // event in screen coordinates even when Qt forwards it to the other window.
     if (m_stackMemberGrab) {
         const bool released = event->type() == QEvent::MouseButtonRelease && mouse->button() == Qt::LeftButton;
-        if (released || (event->type() == QEvent::MouseMove && mouse->buttons().testFlag(Qt::LeftButton)))
+        if (released || (event->type() == QEvent::MouseMove && mouse->buttons().testFlag(Qt::LeftButton))) {
             Q_EMIT stackMemberPointer(mouse->globalPosition(), released);
+            // Leave the release to Quick so its button and handler can reset.
+            return !released;
+        }
         return false;
     }
     if (watched != m_modulePopup || !m_pointerWindow) return false;

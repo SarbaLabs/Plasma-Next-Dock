@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "launcherresolver.h"
-#include "launcherdrag.h"
+#include "urldrag.h"
 #include <KApplicationTrader>
 #include <KService>
 #include <QFileInfo>

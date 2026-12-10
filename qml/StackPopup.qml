@@ -44,7 +44,7 @@ Item {
         cellHeight: panel.tile
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        interactive: !internal.active
+        interactive: !panel.moving && contentHeight > height
         model: panel.moving && panel.destination !== "panel"
             ? panel.members.filter(member => member !== panel.moving) : panel.members
         Controls.ScrollBar.vertical: Controls.ScrollBar {}
@@ -56,10 +56,10 @@ Item {
             height: grid.cellHeight
             opacity: modelData === panel.moving ? 0.35 : 1
             hoverEnabled: true
-            highlighted: panel.overIndex === index || (internal.active && panel.moveIndex === index)
+            highlighted: panel.overIndex === index || (panel.moving && panel.moveIndex === index)
             Accessible.name: details.name
             onClicked: {
-                if (internal.active) return;
+                if (panel.moving) return;
                 panel.store.activate(modelData);
                 panel.dismiss();
             }
@@ -87,6 +87,7 @@ Item {
         return grid.contains(local) ? grid.indexAt(local.x+grid.contentX,local.y+grid.contentY) : -1;
     }
     property string destination: "panel"
+    property bool mouseDrag: false
     property bool unpinArmed: false
     property var movingIcon
     Timer {
@@ -114,6 +115,7 @@ Item {
     function clearMemberDrag() {
         if (!moving) return;
         moving = "";
+        mouseDrag = false;
         moveIndex = -1;
         destination = "panel";
         unpinArmed = false;
@@ -154,14 +156,15 @@ Item {
         target: null
         acceptedButtons: Qt.LeftButton
         grabPermissions: PointerHandler.CanTakeOverFromAnything
-        onActiveChanged: if (active) {
+        onActiveChanged: if (active && !panel.moving) {
             const p = panel.mapFromItem(null, centroid.scenePressPosition);
             panel.moving = panel.members[panel.indexAtPoint(p)] || "";
             if (panel.moving) {
                 panel.movingIcon = launcherResolver.describe(panel.moving).icon;
                 dockController.captureDragRegion();
                 dockController.showShortcutCursor(panel.movingIcon, "");
-                dockController.setStackMemberGrab(true);
+                panel.mouseDrag = centroid.device?.type === PointerDevice.Mouse || centroid.device?.type === PointerDevice.TouchPad;
+                dockController.setStackMemberGrab(panel.mouseDrag);
                 panel.lastGlobal = Qt.point(NaN, NaN);
                 panel.trackMember(panel.mapToGlobal(panel.mapFromItem(null, centroid.scenePosition)));
             }
@@ -172,7 +175,9 @@ Item {
                                && centroid.device.type !== PointerDevice.TouchPad)
             panel.trackMember(panel.mapToGlobal(panel.mapFromItem(null, centroid.scenePosition)))
         onGrabChanged: (transition, point) => {
-            if (!panel.moving) return;
+            // Qt 6.8 may cancel the Quick grab while forwarding a mouse move
+            // between popup surfaces. The window observer owns its release.
+            if (!panel.moving || panel.mouseDrag) return;
             if (transition === PointerDevice.CancelGrabExclusive) panel.clearMemberDrag();
             if (transition !== PointerDevice.UngrabExclusive) return;
             panel.trackMember(point.globalPosition);
@@ -205,7 +210,7 @@ Item {
     Timer {
         interval: 45; repeat: true
         readonly property real yInGrid: panel.pointer.y - grid.y
-        running: (files.containsDrag || (internal.active && !!panel.moving)) &&
+        running: (files.containsDrag || !!panel.moving) &&
             ((yInGrid >= 0 && yInGrid < 24 && !grid.atYBeginning) ||
              (yInGrid <= grid.height && yInGrid > grid.height-24 && !grid.atYEnd))
         onTriggered: {

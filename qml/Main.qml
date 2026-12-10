@@ -98,8 +98,11 @@ Item {
         ? Math.max(layoutMetrics.depth, Math.min((vertical ? outputSize.width : outputSize.height) - (dockOptions.borderWidth ?? 1),
             edgeSpacing + (dockOptions.indicatorEdgeDistance ?? 2) + 24))
         : layoutMetrics.depth)
+    // Keep the popup's parent surface still when a member opens an insertion
+    // gap. Older Qt Wayland versions forward moves relative to its old origin.
+    readonly property bool stackPopupOpen: !!modulePopup.item?.visible && modulePopup.item.moduleId === "#pinned"
     readonly property real length: extended ? availableLength : Math.min(Math.max(1, availableLength - effectiveAlignmentMargin),
-        Math.max(layoutMetrics.length, occupiedLength))
+        Math.max(layoutMetrics.length, occupiedLength, stackPopupOpen ? layoutMetrics.restingLength + insertionStride : 0))
     readonly property real taskPadding: (dockOptions.verticalPadding === undefined ? 10 : dockOptions.verticalPadding) * fitScale
     readonly property real endPadding: (dockOptions.horizontalPadding === undefined ? 12 : dockOptions.horizontalPadding) * fitScale
     readonly property bool dockShadowEnabled: dockOptions.dockShadowStrength > 0 && GraphicsInfo.api !== GraphicsInfo.Software
@@ -560,8 +563,8 @@ Item {
                 if (slot.lastMinimizeTarget === target && slot.publishedIds === slot.windowIds) continue;
                 minimizeAnchor.x = x; minimizeAnchor.y = y;
                 minimizeAnchor.width = width; minimizeAnchor.height = height;
-                for (const native of slot.stack?.windowRows || [root.nativeRow(row)])
-                    taskSource.item.publishMinimizeTarget(native, target, minimizeAnchor);
+                for (const windowRow of slot.stack?.windowRows || [root.nativeRow(row)])
+                    taskSource.item.publishMinimizeTarget(windowRow, target, minimizeAnchor);
                 slot.lastMinimizeTarget = target;
                 slot.publishedIds = slot.windowIds;
             }
@@ -886,6 +889,8 @@ Item {
                                     : slot.height - height - edgeInset
                                 z: -1
                                 DockIndicators {
+                                    id: indicators
+                                    stack: slot.stack
                                     objectName: "dockIndicators" + slot.index
                                     anchors.centerIn: parent
                                     anchors.alignWhenCentered: false
@@ -1077,7 +1082,7 @@ Item {
                                 id: colorLoader
                                 active: bar.drawGlow || (slot.showIndicators && dockOptions.indicatorMode === 2
                                     && dockOptions.customIndicatorsEnabled !== false && dockOptions.indicatorColorSource === 1
-                                    && (!!slot.model.IsWindow || !!slot.model.IsGroupParent))
+                                    && indicators.running)
                                 sourceComponent: Kirigami.ImageColors {
                                     source: slot.model.decoration
                                     onPaletteChanged: if (slot.taskHovered) root.applicationColor = dominant
@@ -1087,14 +1092,14 @@ Item {
                                 // Each USB partition reports its own state, independently of the task indicator style.
                                 readonly property bool volume: typeof slot.entry?.mounted === "boolean"
                                 visible: volume || (slot.showIndicators && (dockOptions.indicatorMode === undefined || dockOptions.indicatorMode === 0)
-                                    && (!!slot.model.IsWindow || !!slot.model.IsGroupParent))
+                                    && indicators.running)
                                 width: (volume ? 9 : 4) * root.fitScale; height: width; radius: width / 2
                                 x: (slot.size - width) / 2
                                 objectName: "macIndicator" + slot.index
                                 readonly property real dotInset: root.edgeSpacing + (dockOptions.freeLayout ? 0 : 4 * root.fitScale)
                                 y: (dockOptions.edge === 1 || dockOptions.edge === 3) ? dotInset : slot.height - dotInset - height
                                 color: volume ? (slot.entry.mounted ? "#39bb69" : "#e65354")
-                                              : slot.model.IsActive ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                                              : indicators.activeWindow ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
                                 border.width: volume ? 1 : 0
                                 border.color: "#77202020"
                                 // A horizontal mark also identifies the unmounted state without relying on hue.
