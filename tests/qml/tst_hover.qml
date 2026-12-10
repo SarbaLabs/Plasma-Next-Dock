@@ -159,6 +159,60 @@ TestCase {
         tryCompare(source, "status", Loader.Ready);
         mouseMove(testCase, 700, 250);
     }
+    Component {
+        id: stackSource
+        Item {
+            property alias tasks: entries
+            ListModel { id: entries; dynamicRoles: true }
+        }
+    }
+    function test_dragStackAsUnit_data() {
+        return [{tag: "move", outside: false}, {tag: "unpin all", outside: true}];
+    }
+    function test_dragStackAsUnit(data) {
+        const saved = JSON.parse(JSON.stringify(dockSettings.values));
+        const panel = dock.item;
+        const source = findChild(panel, "taskSourceLoader");
+        const handler = findChild(panel, "reorderHandler");
+        source.sourceComponent = stackSource;
+        tryCompare(source, "status", Loader.Ready);
+        handler.enabled = true;
+        const urls = ["one","two","three","four","five","hidden"].map(s => "applications:" + s + ".desktop");
+        const group = {id: "g", anchor: urls[1], members: [urls[5], urls[1]]};
+        try {
+            verify(dockSettings.apply({launchers: urls, launcherStacks: [group]}));
+            for (let i = 0; i < 5; ++i)
+                source.item.tasks.append({IsLauncher: true, LauncherUrl: urls[i], display: urls[i],
+                                          decoration: "folder", launcherStack: i === 1 ? Object.assign({windowCount: 0, activeIndex: -1}, group) : null});
+            tryVerify(() => findChild(panel, "task1")?.stack?.id === "g");
+            const slot = findChild(panel, "task1");
+            const start = slot.iconItem.mapToItem(panel, slot.size / 2, slot.size / 2);
+            const last = findChild(panel, "icon4");
+            const end = last.mapToItem(panel, last.width * 0.8, last.height / 2);
+            mousePress(panel, start.x, start.y);
+            mouseMove(panel, start.x + 24, start.y, 25);
+            mouseMove(panel, end.x, end.y, 25);
+            tryCompare(panel, "draggedStackId", "g");
+            tryCompare(panel, "dragDestination", 4);
+            wait(1100);
+            verify(!panel.groupReady);
+            if (data.outside) {
+                mouseMove(panel, end.x, panel.height + 70, 25);
+                tryCompare(panel, "removalArmed", true, 1800);
+            }
+            mouseRelease(panel, end.x, data.outside ? panel.height + 70 : end.y);
+            const remaining = [urls[0], urls[2], urls[3], urls[4]];
+            compare(dockSettings.values.launchers, data.outside ? remaining : remaining.concat(group.members));
+            compare(dockSettings.values.launcherStacks.length, data.outside ? 0 : 1);
+        } finally {
+            panel.finishDrag();
+            handler.enabled = false;
+            source.source = "qrc:/qml/DemoTasks.qml";
+            dockSettings.apply(saved);
+            tryCompare(source, "status", Loader.Ready);
+            mouseMove(testCase, 700, 250);
+        }
+    }
     function test_dragOutside_data() {
         return [{tag: "early release", arm: false, returnInside: false},
                 {tag: "reenter", arm: true, returnInside: true},

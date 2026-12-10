@@ -8,12 +8,12 @@ Rectangle {
     radius: width / 5
     color: Kirigami.Theme.alternateBackgroundColor
     border.color: Kirigami.Theme.disabledTextColor
-    readonly property int columns: members.length > 4 ? 3 : 2
+    readonly property int columns: 2
     Grid {
         anchors.centerIn: parent
         columns: mosaic.columns
         Repeater {
-            model: mosaic.members.slice(0,9)
+            model: mosaic.members.slice(0, 4)
             delegate: Kirigami.Icon {
                 required property string modelData
                 width: mosaic.width * 0.84 / mosaic.columns

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 #include <QObject>
+#include <QIcon>
 #include <QUrl>
 #include <QQuickWindow>
 #include <QVariantList>
@@ -12,6 +13,7 @@ class LauncherResolver : public QObject
 public:
     using QObject::QObject;
     Q_INVOKABLE QVariantList applications() const;
+    Q_INVOKABLE QIcon mosaicIcon(const QStringList &members) const;
     Q_INVOKABLE QVariantMap describe(const QUrl &url) const;
     Q_INVOKABLE QString launcher(const QUrl &url) const;
     Q_INVOKABLE void dragTaskLauncher(QQuickWindow *window, const QUrl &url) const;

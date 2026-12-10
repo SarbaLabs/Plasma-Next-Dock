@@ -5,6 +5,7 @@
 #include <KService>
 #include <QFileInfo>
 #include <QCollator>
+#include <QPainter>
 #include <algorithm>
 
 QVariantList LauncherResolver::applications() const
@@ -28,6 +29,19 @@ QVariantMap LauncherResolver::describe(const QUrl &url) const
     return {{"url", url.toString(QUrl::FullyEncoded)},
             {"name", service ? service->name() : QFileInfo(url.path()).completeBaseName()},
             {"icon", service ? service->icon() : QStringLiteral("application-x-executable")}};
+}
+QIcon LauncherResolver::mosaicIcon(const QStringList &members) const
+{
+    QPixmap image(64, 64);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    for (int i = 0; i < qMin<qsizetype>(4, members.size()); ++i) {
+        const QString name = describe(QUrl(members[i])).value("icon").toString();
+        const auto icon = QFileInfo(name).isAbsolute() ? QIcon(name) : QIcon::fromTheme(name, QIcon::fromTheme("application-x-executable"));
+        icon.paint(&painter, QRect(i % 2 * 32, i / 2 * 32, 32, 32));
+    }
+    painter.end();
+    return QIcon(image);
 }
 static QString resolveLauncher(const QUrl &url, const KService::List &services)
 {

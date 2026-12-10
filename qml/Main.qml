@@ -168,7 +168,7 @@ Item {
         return null;
     }
     function internalStackAt(p) {
-        return shortcutDrag && !draggedModuleEntry && dockController.insideDragRegion(p)
+        return shortcutDrag && !draggedModuleEntry && !draggedStackId && dockController.insideDragRegion(p)
             ? centeredPin(p, draggedLauncher, dragIndex) : null;
     }
     function openStack(slot, forDrop = false) {
@@ -198,6 +198,7 @@ Item {
     property int dragDestination: -1
     property int trashDropRow: -1
     property string draggedLauncher: ""
+    property string draggedStackId: ""
     property int dragIndex: -1
     property var draggedModuleEntry: null
     readonly property bool dragging: dragIndex >= 0
@@ -359,6 +360,7 @@ Item {
     function finishDrag(commit = false, position = null) {
         if (!dragging) return;
         const from = dragIndex, source = draggedModuleEntry;
+        const stackId = draggedStackId;
         const to = dragDestination;
         const target = repeater.slotAt(to);
         const moving = repeater.slotAt(from);
@@ -369,7 +371,8 @@ Item {
         internalGroupCandidate = null;
         let action = atTrash ? trashAction : "";
         if (outside && removalArmed) {
-            if (!source && moving?.pinned && moving.launchKey === draggedLauncher) action = "unpin";
+            if (stackId && moving?.stack?.id === stackId) action = "unpin";
+            else if (!stackId && !source && moving?.pinned && moving.launchKey === draggedLauncher) action = "unpin";
             else if (source && moving?.entry?.moduleId === source.moduleId && moving.entry.id === source.id
                      && actionAvailable(moving.entry, "remove")) action = "remove";
         }
@@ -380,17 +383,21 @@ Item {
         if (groupKey) {
             stacks.combine(draggedLauncher, groupKey, groupId);
         } else if (action) {
-            if (source) dockModules.trigger(source.moduleId, source.id, action);
+            if (stackId) stacks.releaseGroup(stackId, true);
+            else if (source) dockModules.trigger(source.moduleId, source.id, action);
             else if (taskSource.item.pinned(draggedLauncher))
                 taskSource.item.togglePinned(draggedLauncher);
         } else if (commit && !outside && !atTrash && from !== to && target && moving) {
             if (source && moving.entry?.id === source.id && moving.entry.moduleId === source.moduleId
                 && target.entry?.moduleId === source.moduleId && target.entry.reorderable)
                 dockModules.moveEntry(source.moduleId, source.id, target.entry.id);
-            else if (!source && !dockOptions.taskSort && moving.pinned && moving.launchKey === draggedLauncher && target.pinned
+            else if (stackId && moving.stack?.id === stackId && !dockOptions.taskSort && target.pinned)
+                stacks.moveGroup(stackId, target.stack?.anchor || target.launchKey, to > from);
+            else if (!stackId && !source && !dockOptions.taskSort && moving.pinned && moving.launchKey === draggedLauncher && target.pinned
                      && taskSource.item.moveTask(nativeRow(from), nativeRow(to)))
                 taskSource.item.finishMove();
         }
+        draggedStackId = "";
         draggedModuleEntry = null;
         root.refreshHover();
     }
@@ -635,7 +642,9 @@ Item {
         sourceComponent: ModulePopup {
             launcherActions: dockOptions.demo || !taskSource.item ? null : ({
                 pinned: url => taskSource.item.pinned(url),
-                togglePinned: url => taskSource.item.togglePinned(url)
+                togglePinned: url => taskSource.item.togglePinned(url),
+                categoryMembers: urls => stacks.categoryMembers(urls),
+                createCategory: (name, urls) => stacks.createCategory(name, urls)
             })
             host: root
             capsule: bar
@@ -1176,7 +1185,7 @@ Item {
                     launcherResolver.dragTaskLauncher(root.Window.window, slot.launchKey);
                     return;
                 }
-                if (slot?.stack) return;
+                root.draggedStackId = slot?.stack?.id || "";
                 const hasTrash = externalDrop.hasTrash;
                 // USB volumes can also be dragged to show why the target is unavailable.
                 root.draggedModuleEntry = slot?.entry?.reorderable || slot?.entry?.moduleId === "org.sarbalabs.folders" || (hasTrash
@@ -1188,7 +1197,8 @@ Item {
                 if (root.dragging) {
                     dockController.setHovered(true);
                     if (root.shortcutDrag) {
-                        root.shortcutIcon = slot.entry?.icon || slot.model.decoration;
+                        root.shortcutIcon = slot.stack ? launcherResolver.mosaicIcon(slot.stack.members)
+                                                      : slot.entry?.icon || slot.model.decoration;
                         dockController.captureDragRegion();
                         const current = root.mapFromItem(null, centroid.scenePosition);
                         root.setShortcutOutside(!dockController.insideDragRegion(current));
@@ -1266,7 +1276,10 @@ Item {
     function showContextMenu(row, position) {
         previewPanel.dismiss();
         const slot = repeater.slotAt(row);
-        if (slot?.stack) { openStack(slot); return; }
+        if (slot?.stack) {
+            contextMenu.showAt(position, null, -1, null, {}, null, slot.stack.id);
+            return;
+        }
         contextMenu.showAt(position, dockOptions.demo ? null : taskSource.item, root.nativeRow(row),
                            row >= 0 && root.nativeRow(row) >= 0 ? repeater.slotAt(row)?.menuStatus : null,
                            root.taskRows?.settingsForRow(row) || {}, row >= 0 ? repeater.slotAt(row)?.entry : null);
@@ -1394,6 +1407,7 @@ Item {
     }
     ModuleSettingsHost { id: moduleSettingsWindow; profile: dockSettings }
     ContextMenu {
+        onReleaseGroupRequested: (id, unpin) => stacks.releaseGroup(id, unpin)
         launcherPopup: modulePopup.item
         onConfigureModuleRequested: (module, appearance) => moduleSettingsWindow.open(module, appearance)
         id: contextMenu

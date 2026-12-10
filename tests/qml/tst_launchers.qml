@@ -23,6 +23,43 @@ TestCase {
             verify(!store.extract("g", member, "", true));
         } finally { dockSettings.apply(saved); }
     }
+    function test_moveAndReleaseWholeGroup() {
+        const saved = JSON.parse(JSON.stringify(dockSettings.values));
+        const component = Qt.createComponent("qrc:/qml/LauncherStacks.qml");
+        const store = createTemporaryObject(component, this, {settings: dockSettings, tasks: null, rows: null});
+        const [a, b, c, d, e] = ["a","b","c","d","e"].map(n => "applications:" + n + ".desktop");
+        const group = {id: "g", anchor: c, members: [e, a, c]};
+        try {
+            for (const unpin of [false, true]) {
+                verify(dockSettings.apply({launchers: [a,b,c,d,e], launcherStacks: [group]}));
+                verify(!store.moveGroup("g", a, true));
+                verify(store.moveGroup("g", d, true));
+                compare(dockSettings.values.launchers, [b,d,e,a,c]);
+                verify(store.moveGroup("g", d, false));
+                compare(dockSettings.values.launchers, [b,e,a,c,d]);
+                verify(store.releaseGroup("g", unpin));
+                compare(dockSettings.values.launcherStacks.length, 0);
+                compare(dockSettings.values.launchers, unpin ? [b,d] : [b,e,a,c,d]);
+            }
+            verify(dockSettings.apply({launchers: [a,b,c,d,e], launcherStacks: [group]}));
+            verify(store.releaseGroup("g", false));
+            compare(dockSettings.values.launchers, [b,e,a,c,d]);
+        } finally { dockSettings.apply(saved); }
+    }
+    function test_categorySkipsExistingPinsAndAliases() {
+        const saved = JSON.parse(JSON.stringify(dockSettings.values));
+        const component = Qt.createComponent("qrc:/qml/LauncherStacks.qml");
+        const store = createTemporaryObject(component, this, {settings: dockSettings, tasks: null, rows: null});
+        const urls = ["applications:First.desktop", "applications:Second.desktop", testLauncherUrls[1]];
+        try {
+            verify(dockSettings.apply({launchers: [testLauncherUrls[0]], launcherStacks: []}));
+            verify(store.createCategory("Utilities", urls));
+            compare(dockSettings.values.launcherStacks[0].members, ["applications:Second.desktop"]);
+            compare(dockSettings.values.launcherStacks[0].name, "Utilities");
+            verify(!store.createCategory("Utilities", urls));
+            compare(dockSettings.values.launchers.length, 2);
+        } finally { dockSettings.apply(saved); }
+    }
     function test_externalInsertionAndDeduplication() {
         const saved = JSON.parse(JSON.stringify(dockSettings.values));
         const component = Qt.createComponent("qrc:/qml/LiveTasks.qml");
