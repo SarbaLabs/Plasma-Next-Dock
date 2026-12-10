@@ -1883,3 +1883,9 @@ personal shortcuts or files.
 A live KWin Wayland test dragged Konsole from the dock menu onto a Dolphin pin to create a group, then added Kate from the menu to the same group. Dropping Firefox in the adjacent gap inserted a separate pin at that position. Dragging that pin onto System Settings created a second group. The test used a temporary profile.
 
 On a live vertical CachyOS dock, dragging a stack member displayed its icon on the pointer and closed its place in the grid. Holding Konsole between Firefox and System Settings opened a visible gap before release and saved Konsole at that exact position. Holding Kate outside for one second showed the Unpin badge. Returning to the group canceled removal; repeating the gesture and releasing outside removed only Kate and left Dolphin pinned.
+
+## 1.01.10 source archive
+
+On 10 December 2026, the source archive for release candidate `6d902da` was extracted on CachyOS and installed with `./install.sh` into an empty temporary prefix. All 19 CTest entries passed, and all 77 QML files in the archive compiled to bytecode. Both version flags reported `plasma-next-dock 1.01.10`. The installed executable listed all five bundled modules, the desktop entry pointed to that executable, and the French translation was present.
+
+The five guide screenshots were taken in an isolated KWin Wayland session using sample folders and launchers. They show each folder view, the open application stack and the Unpin cursor. Local guide links, section anchors and image paths were checked in the extracted tree.
