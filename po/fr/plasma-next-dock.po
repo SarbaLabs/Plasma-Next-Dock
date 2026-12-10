@@ -1171,3 +1171,15 @@ msgstr "Nom du dossier :"
 
 msgid "New Folder"
 msgstr "Nouveau dossier"
+
+msgid "Ungroup applications"
+msgstr "Dégrouper les applications"
+
+msgid "Unpin stack from Dock"
+msgstr "Désépingler le groupe du dock"
+
+msgid "Create stack on Dock"
+msgstr "Créer un groupe sur le dock"
+
+msgid "No new applications to pin"
+msgstr "Aucune nouvelle application à épingler"

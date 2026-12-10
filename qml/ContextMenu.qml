@@ -19,6 +19,8 @@ Item {
     readonly property bool hasTaskAudio: !!audioTarget && menuTarget.valid
         && audioTarget.taskIndex === menuTarget.index.row && audioTarget.streams.length > 0
     property var source: null
+    property string stackId: ""
+    signal releaseGroupRequested(string id, bool unpin)
     property var moduleEntry: null
     property var moduleInfo: ({})
     signal configureModuleRequested(var moduleInfo, bool appearance)
@@ -114,7 +116,8 @@ Item {
         return true;
     }
     function close() { if (activeMenu) activeMenu.close(); }
-    function showAt(point, taskSource, row, status = null, module = {}, entry = null) {
+    function showAt(point, taskSource, row, status = null, module = {}, entry = null, groupId = "") {
+        stackId = groupId;
         moduleEntry = entry;
         moduleInfo = module;
         close();
@@ -181,6 +184,11 @@ Item {
             add(menu, i18n("Test Bounce Animation"), "view-refresh", () => {
                 if (menuTarget.valid) controller.testBounceRequested(menuTarget.index.row);
             }, dockOptions.bounceEnabled !== false);
+        }
+        if (stackId) {
+            const id = stackId;
+            add(menu, i18n("Ungroup applications"), "view-list-icons", () => controller.releaseGroupRequested(id, false));
+            add(menu, i18n("Unpin stack from Dock"), "window-unpin", () => controller.releaseGroupRequested(id, true));
         }
         if (moduleEntry?.actions?.length) addModuleActions(menu, moduleEntry.actions, moduleEntry);
         separator(menu);

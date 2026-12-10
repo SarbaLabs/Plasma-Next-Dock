@@ -53,6 +53,38 @@ FocusScope {
         sidebar.positionViewAtIndex(index, ListView.Contain);
     }
     function group(path, sorted) { page.revision; return catalog.group(path, sorted); }
+    function categoryUrls(path) {
+        const visited = new Set();
+        const urls = new Set();
+        function collect(id) {
+            if (visited.has(id)) return;
+            visited.add(id);
+            for (const row of page.group(id, !!page.configuration.alphabetical)) {
+                if (row.group) collect(row.id);
+                else urls.add(String(catalog.launcherUrl(row.id)));
+            }
+        }
+        collect(path);
+        return Array.from(urls);
+    }
+    function showCategoryActions(row, anchor) {
+        if (!row?.group || !launcherActions?.categoryMembers) return;
+        categoryActions.categoryName = row.name;
+        categoryActions.members = launcherActions.categoryMembers(categoryUrls(row.id));
+        categoryActions.popup(anchor);
+    }
+    C.Menu {
+        id: categoryActions
+        property string categoryName
+        property var members: []
+        C.MenuItem {
+            objectName: "createCategoryStack"
+            enabled: categoryActions.members.length > 0
+            text: enabled ? i18n("Create stack on Dock") : i18n("No new applications to pin")
+            icon.name: "view-grid"
+            onTriggered: page.launcherActions.createCategory(categoryActions.categoryName, categoryActions.members)
+        }
+    }
     function navigate(path, transition) {
         const hadFocus = currentView.activeFocus;
         const next = stack.replaceCurrentItem(contents, {path: path}, transition);
@@ -235,6 +267,10 @@ FocusScope {
                     required property int index
                     function selectCategory() { page.selectCategory(index); }
                     onClicked: selectCategory()
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        onTapped: page.showCategoryActions(parent.modelData, parent)
+                    }
                     HoverHandler { onPointChanged: if (hovered && !page.searching && page.configuration.hoverCategories) parent.selectCategory() }
                 }
                 MenuWheel { id: sidebarWheel; list: sidebar; notch: sidebar.currentItem?.height || K.Units.gridUnit * 2 }
@@ -383,6 +419,7 @@ FocusScope {
                 id: catalogDelegate
                 MenuEntry {
                     required property var modelData
+                    category: modelData.group ? modelData : null
                     applicationId: modelData.group ? "" : modelData.id
                     artwork: modelData.icon || (modelData.group ? "folder" : "application-x-executable")
                     readonly property string description: (page.format === 2 ? modelData.comment || modelData.generic : modelData.generic || modelData.comment) || ""
@@ -410,6 +447,7 @@ FocusScope {
             component MenuEntry: C.ItemDelegate {
                 id: tile
                 required property int index
+                property var category: null
                 required property string applicationId
                 required property var artwork
                 required property string primary
@@ -442,6 +480,10 @@ FocusScope {
                 onPressed: consumedPress = false
                 onClicked: if (!consumedPress) activate()
                 function context() {
+                    if (category) {
+                        page.showCategoryActions(category, tile);
+                        return;
+                    }
                     if (!applicationId) return;
                     actions.targetId = applicationId;
                     actions.pinned = page.launcherActions?.pinned(actions.targetUrl) ?? false;

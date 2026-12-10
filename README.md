@@ -18,7 +18,7 @@ Click a pinned folder to browse it as a **Fan**, **Grid** or **List**. Each fold
 
 ![The Field notes shortcut opens a fan of files and folders with an Open in Dolphin action at the tip](docs/images/folder-fan.png)
 
-To make an **application stack**, hold a launcher over the center of another pinned application for one second, then release. Click the mosaic to open the group. You can name it, reorder its applications, or drag a document onto a member to open it there.
+To make an **application stack**, hold a launcher over the center of another pinned application for one second, then release. You can also right-click a category in the applications menu to create a named stack from its unpinned applications. Click the mosaic to open the group, or right-click it to ungroup its applications in place. You can name it, reorder its applications, or drag a document onto a member to open it there.
 
 ![The Workbench stack opened from its mosaic on the dock, showing Dolphin, Kate, Konsole and System Settings](docs/images/application-stack.png)
 

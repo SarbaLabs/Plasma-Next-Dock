@@ -68,3 +68,7 @@ can target individual members. The maintainer validated the stack gestures. [Pin
 ## 1.01.11 source release
 
 Folder previews support native file drags in all views. Folder shortcuts offer copy, move and link actions with KDE keyboard modifiers. Stack indicators follow the windows of every member. The update also restores startup and stack-member dragging on Qt 6.8. The maintainer confirmed multi-dock and multi-monitor operation. [Release notes and source archives](https://github.com/SarbaLabs/Plasma-Next-Dock/releases/tag/v1.01.11) · [Desktop checks](testing.md#drag-files-from-folder-previews-and-stack-activity)
+
+## 1.01.12 application stack management
+
+Whole stacks support manual reordering, drag-out unpinning and ungrouping in place. Menu categories can create named stacks from their unpinned applications, including nested categories. [Using application stacks](using-the-dock.md) · [Validation](testing.md#whole-stack-and-category-actions)

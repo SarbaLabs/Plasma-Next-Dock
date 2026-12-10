@@ -52,9 +52,13 @@ Drag a launcher from the applications menu, running applications or the dock ont
 
 ![A named Workbench stack with four applications and its mosaic visible on the dock](images/application-stack.png)
 
-The indicator under a stack reflects the open windows of all its members, including when its first application is closed. Click the mosaic to open the grid. Edit the name at the top, drag the members to reorder them or click one to launch it. To open a document with a particular application, drag the file over the mosaic, wait for the grid to open, then drop it on the highlighted member. Hold near a scrollable edge to reach more applications.
+The mosaic shows the first four member icons. The indicator under a stack reflects the open windows of all its members, including when its first application is closed. Click the mosaic to open the grid. Edit the name at the top, drag the members to reorder them or click one to launch it. To open a document with a particular application, drag the file over the mosaic, wait for the grid to open, then drop it on the highlighted member. Hold near a scrollable edge to reach more applications.
 
-To move a member back to the dock, drag it from the grid and release in the gap where you want it pinned. In automatic sorting modes the selected order determines its position. If a stack has only one application left, it becomes an ordinary pin.
+To move a member back to the dock, drag it from the grid and release in the gap where you want it pinned. In automatic sorting modes the selected order determines its position. If removing a member leaves one application, it becomes an ordinary pin.
+
+In manual order, drag the mosaic itself to move the whole stack. Other pins make room for it. Right-click the mosaic and choose **Ungroup applications** to put its members back at that spot in their stack order, or **Unpin stack from Dock** to remove all its shortcuts. Dragging the mosaic outside for one second also unpins the entire stack. Running applications stay open.
+
+To pin a menu category, right-click its name in the sidebar or a subcategory in the contents and choose **Create stack on Dock**. The stack takes the category name and includes applications from its subcategories. Applications already pinned on this dock, including those in another stack, keep their places. A category with one new application creates a one-member stack. When every application is already pinned, the menu explains why there is nothing to add.
 
 ## Unpin a shortcut
 

@@ -283,11 +283,16 @@ QVariantMap DockSettings::normalized(const QVariantMap &input)
         for (const auto &member : stack.value("members").toStringList()) {
             if (launchers.contains(member) && !used.contains(member) && !members.contains(member)) members << member;
         }
-        if (members.size() < 2) continue;
+        // A category can start with just one new launcher. Once it grows,
+        // subsequent removals follow the usual automatic dissolution rule.
+        const bool keepSingle = members.size() == 1 && stack.value("keepSingle").toBool();
+        if (members.isEmpty() || (members.size() == 1 && !keepSingle)) continue;
         for (const auto &member : members) used.insert(member);
         ids.insert(id);
         const auto anchor = stack.value("anchor").toString();
-        stacks << QVariantMap{{"anchor", members.contains(anchor) ? anchor : members.first()}, {"id", id}, {"name", stack.value("name").toString().trimmed()}, {"members", members}};
+        QVariantMap normalizedStack{{"anchor", members.contains(anchor) ? anchor : members.first()}, {"id", id}, {"name", stack.value("name").toString().trimmed()}, {"members", members}};
+        if (keepSingle) normalizedStack.insert("keepSingle", true);
+        stacks << normalizedStack;
     }
     result["launcherStacks"] = stacks;
     return result;

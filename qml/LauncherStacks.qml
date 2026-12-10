@@ -14,6 +14,43 @@ QtObject {
         const pos = tasks?.tasks.launcherPosition?.(url) ?? -1;
         return pos >= 0 ? pins[pos] || "" : "";
     }
+    function nextId() {
+        let n = 1;
+        while (find("stack-" + n)) ++n;
+        return "stack-" + n;
+    }
+    function categoryMembers(urls) {
+        const existing = settings.values.launchers;
+        return launcherResolver.insert(existing, urls, "").slice(existing.length);
+    }
+    function createCategory(name, urls) {
+        const members = categoryMembers(urls);
+        if (!members.length) return false;
+        const group = {id: nextId(), name, members, keepSingle: members.length === 1};
+        return settings.apply({launchers: [...settings.values.launchers, ...members], launcherStacks: [...stacks, group]});
+    }
+    // A group's native pins can be interleaved with unrelated launchers.
+    // Replace the visible anchor in one settings transaction.
+    function releaseGroup(id, unpin) {
+        const group = find(id);
+        if (!group) return false;
+        const pins = [];
+        for (const url of settings.values.launchers) {
+            if (!unpin && url === group.anchor) pins.push(...group.members);
+            if (!group.members.includes(url)) pins.push(url);
+        }
+        return settings.apply({launchers: pins, launcherStacks: stacks.filter(s => s.id !== id)});
+    }
+    function moveGroup(id, target, after) {
+        const group = find(id);
+        const destination = pin(target);
+        if (!group || !destination || group.members.includes(destination)) return false;
+        const pins = settings.values.launchers.filter(url => !group.members.includes(url));
+        const position = pins.indexOf(destination);
+        if (position < 0) return false;
+        pins.splice(position + (after ? 1 : 0), 0, ...group.members);
+        return settings.apply({launchers: pins});
+    }
     function combine(source, target, targetId, incoming = false) {
         const existing = settings.values.launchers;
         const b = pin(target);
@@ -30,9 +67,7 @@ QtObject {
             groups = stacks.map(s => s.id === targetId ? Object.assign({}, s, {members: [...s.members, a]}) : s);
         } else {
             if (stacks.some(s => s.members.includes(b))) return false;
-            let n = 1;
-            while (find("stack-" + n)) ++n;
-            groups = [...stacks, {id: "stack-" + n, name: "", members: [b, a]}];
+            groups = [...stacks, {id: nextId(), name: "", members: [b, a]}];
         }
         return settings.apply({launchers: pins, launcherStacks: groups});
     }

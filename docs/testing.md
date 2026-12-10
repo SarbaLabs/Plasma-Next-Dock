@@ -1901,3 +1901,10 @@ On Debian, dragging a file from List into a Dolphin window offered the usual tra
 All 19 CTest entries passed on each system, all 77 tracked QML files compiled to bytecode with each system’s Qt, and both staged installations completed.
 
 Unmodified folder drops now offer a choice of transfer. On CachyOS, Copy Here copied a file dragged from the dock's List view. Real Dolphin-to-dock drags on both CachyOS and Debian 13.7 verified the source and destination after Ctrl (copy), Shift (move), and Ctrl+Shift (symbolic link). Escape cancelled the menu. Holding Ctrl over a folder for longer than the two-second insertion dwell still copied the subfolder and its contents. On Debian, Move Into New Folder also created the named directory and moved a single file into it. Qt 6.8 can display the first external drop menu in the middle of the screen before the dock receives its first pointer press.
+
+### Whole-stack and category actions
+
+- The launcher tests move a group in both directions and ungroup it at its anchor, including when native pins were interleaved and the anchor was not the first popup member. They also check whole-group removal, launcher aliases and importing a category twice.
+- The pointer tests hold a dragged mosaic over another launcher for longer than the grouping dwell, then release in the insertion gap or outside after the unpin delay. The menu test right-clicks the Internet category with its installed launcher inside the Browsers subcategory.
+- On CachyOS with Qt 6.12.1, an isolated profile on the live Plasma Wayland desktop displayed four thumbnails for a five-member group. Dragging moved the mosaic past another pin. The native context menu ungrouped all five in their saved order. Dragging a newly formed stack outside and releasing after the delay removed both its pins.
+- On Debian 13 with Qt 6.8.2, the complete CTest suite passed. Separate Qt Quick pointer tests using the desktop Wayland platform passed for category right-click, moving the entire mosaic and dragging it out to unpin all members.

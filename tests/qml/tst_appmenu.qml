@@ -196,6 +196,27 @@ TestCase {
         compare(view.contentY, start + 120); // Track the continuous gesture immediately.
     }
 
+    function test_createStackFromNestedCategory() {
+        const page = loader.item;
+        const sidebar = findChild(page, "menuCategories");
+        const internet = sidebar.model.findIndex(row => row.name === "Internet");
+        let result = null;
+        page.launcherActions = {
+            categoryMembers: urls => result ? [] : urls,
+            createCategory: (name, urls) => { result = {name, urls: urls.slice()}; }
+        };
+        verify(internet >= 0);
+        tryVerify(() => !!sidebar.itemAtIndex(internet));
+        const delegate = sidebar.itemAtIndex(internet);
+        mouseClick(delegate, delegate.width / 2, delegate.height / 2, Qt.RightButton);
+        const action = findChild(page, "createCategoryStack");
+        tryVerify(() => action.visible && action.enabled);
+        action.triggered();
+        compare(result.name, "Internet");
+        compare(result.urls, ["applications:First.desktop"]);
+        page.showCategoryActions(sidebar.model[internet], delegate);
+        verify(!action.enabled);
+    }
     function test_nestedNavigation() {
         const page = loader.item;
         const view = findChild(page, "menuContents");
