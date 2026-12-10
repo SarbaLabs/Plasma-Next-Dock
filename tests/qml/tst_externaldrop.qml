@@ -247,7 +247,14 @@ TestCase {
                 const after = Qt.point(center.x + (edge < 2 ? 2 : 0), center.y + (edge >= 2 ? 2 : 0));
                 compare(area.insertionAt(before, "applications").before, "applications:First.desktop");
                 compare(area.insertionAt(after, "applications").before, "applications:Second.desktop");
+                // The center waits for grouping at normal spacing. Only the seam opens a gap.
                 area.locate(after);
+                compare(area.stackTarget, findChild(dock, "task0"));
+                compare(dock.insertionRow, -1);
+                const next = findChild(dock, "icon1");
+                const other = next.mapToItem(dock, next.width / 2, next.height / 2);
+                area.locate(Qt.point((center.x + other.x)/2, (center.y + other.y)/2));
+                compare(area.stackTarget, null);
                 compare(dock.insertionRow, 1);
                 tryVerify(() => dock.insertionSpace >= dock.base);
                 const left = findChild(dock, "task0"), right = findChild(dock, "task1");
@@ -257,6 +264,21 @@ TestCase {
                 area.kind = "applications";
                 area.launchers = ["applications:Third.desktop"];
             }
+            testEnvironment.setEdge(0);
+            dockSettings.saveLaunchers(["applications:First.desktop"]);
+            wait(80);
+            const icon = findChild(dock, "icon0");
+            const center = icon.mapToItem(dock, icon.width/2, icon.height/2);
+            const urls = [testLauncherUrls[1]];
+            verify(area.begin(urls, center));
+            compare(dock.insertionRow, -1);
+            verify(!area.commit(urls, center)); // An early release adds no pin.
+            compare(dockSettings.values.launchers.length, 1);
+            verify(area.begin(urls, center));
+            tryCompare(dock, "groupReady", true, 1800);
+            verify(area.commit(urls, center));
+            compare(dockSettings.values.launcherStacks[0].members, ["applications:First.desktop", "applications:Second.desktop"]);
+            compare(dockSettings.values.launchers.length, 2);
         } finally { dockSettings.apply(saved); }
     }
     function test_catalogAndCanonicalIdentity() {

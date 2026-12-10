@@ -133,7 +133,7 @@ Item {
                 const child = submenu(menu, action.text, action.icon, owner.enabled !== false && action.enabled !== false);
                 addModuleActions(child, action.children, owner);
             } else add(menu, action.text, action.icon,
-                () => dockModules.trigger(owner.moduleId, owner.id, action.id), owner.enabled !== false && action.enabled !== false);
+                () => dockModules.trigger(owner.moduleId, owner.id, action.id), owner.enabled !== false && action.enabled !== false, action.checked);
         }
     }
     function buildAndOpen() {

@@ -96,6 +96,30 @@ private Q_SLOTS:
         QVERIFY(second.loaded(id));
     }
 
+    void pinnedStacksKeepNativeRows() {
+        ModuleManager manager({});
+        QStandardItemModel tasks;
+        tasks.setItemRoleNames({{Qt::UserRole+1,"IsLauncher"}, {Qt::UserRole+2,"LauncherUrl"}});
+        const QStringList pins{"applications:a.desktop","applications:b.desktop","applications:c.desktop"};
+        for (const auto &pin : pins) {
+            auto *item = new QStandardItem(pin);
+            item->setData(true,Qt::UserRole+1);
+            item->setData(QUrl(pin),Qt::UserRole+2);
+            tasks.appendRow(item);
+        }
+        TaskRows rows(&manager);
+        rows.setTaskModel(&tasks);
+        const QVariantMap group{{"id","g"},{"anchor",pins.last()},{"members",QStringList{pins.last(),pins.first()}}};
+        rows.setStacks({group});
+        QCOMPARE(rows.rowCount(),2);
+        QCOMPARE(rows.nativeRow(1),2);
+        QCOMPARE(rows.visualRow(0),-1);
+        QCOMPARE(rows.launcherRow(QUrl(pins.first())),0);
+        QCOMPARE(rows.index(1,0).data(rows.roleNames().key("launcherStack")).toMap().value("id").toString(),"g");
+        rows.setStacks({});
+        QCOMPARE(rows.rowCount(),3);
+    }
+
     void moduleBoundariesAndBlockOrder()
     {
         install("zones", id);

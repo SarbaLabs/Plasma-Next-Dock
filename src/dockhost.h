@@ -16,7 +16,7 @@ public:
     DockHost(DockSettings *settings, QScreen *screen, bool demo, bool wayland, const ModuleCatalog &catalog);
     ~DockHost() override;
     void update(bool settingsOpen);
-    Q_INVOKABLE QQuickItem *keyboardMenuSurface();
+    Q_INVOKABLE QQuickItem *keyboardMenuSurface(bool documentDrag = false);
     bool beginKeyboard();
     bool hasApplicationsMenu() const { return m_modules.loaded(QStringLiteral("org.sarbalabs.appmenu")); }
     bool keyboardActive() const;

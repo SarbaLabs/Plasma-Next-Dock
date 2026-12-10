@@ -1859,3 +1859,27 @@ shortcut on Trash preserved both shortcuts and their order. Dragging that folder
 out for one second removed its shortcut and preserved its directory. The Qt
 Quick suite also checks the two shortcut drops and the dispatch of unmount
 and eject actions using simulated media entries. All 19 CTest entries passed.
+
+## Folder previews
+
+A temporary KWin Wayland profile on CachyOS opened a grid with 20 files and
+a fan from a vertical dock. The grid used the dock surface, and desktop space
+remained visible between the entries of the fan. The settings and preview tests
+exercise per-shortcut preferences and the overflow count using a temporary
+directory.
+
+With a bottom dock on CachyOS, a live fan showed eleven files plus the Dolphin action. The first icon aligned with its shortcut. Captions and icons tilted together towards the tip. A Wayland protocol trace showed KWin receiving blur regions for the caption surfaces. At 100% output scale, before-and-after captures of the same tilted caption were checked with a one-pixel border, exterior shadow and blur enabled. Automated cases compare icon and caption rotation and check that the gap between them passes pointer input.
+
+## Pinned application groups
+
+On CachyOS with KWin Wayland, a temporary vertical dock grouped two pinned
+launchers after a one-second dwell. Renaming, reordering within the grid,
+dragging a member back to the dock and collapsing the group all persisted
+in the test profile. A separate Wayland client dragged a temporary document
+over a stack. The grid appeared, highlighted the intended launcher and the
+test application received the exact source path. These checks used no
+personal shortcuts or files.
+
+A live KWin Wayland test dragged Konsole from the dock menu onto a Dolphin pin to create a group, then added Kate from the menu to the same group. Dropping Firefox in the adjacent gap inserted a separate pin at that position. Dragging that pin onto System Settings created a second group. The test used a temporary profile.
+
+On a live vertical CachyOS dock, dragging a stack member displayed its icon on the pointer and closed its place in the grid. Holding Konsole between Firefox and System Settings opened a visible gap before release and saved Konsole at that exact position. Holding Kate outside for one second showed the Unpin badge. Returning to the group canceled removal; repeating the gesture and releasing outside removed only Kate and left Dolphin pinned.

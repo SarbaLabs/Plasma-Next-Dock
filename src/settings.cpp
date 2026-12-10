@@ -49,7 +49,7 @@ QVariantMap DockSettings::defaults()
     const QStringList trailing{"org.sarbalabs.unpinned"};
     const QVariantMap zones{{"left", QStringList{}}, {"center", QStringList{"#pinned"}}, {"disabled", QStringList{}}, {"right", trailing}};
     return {{"unpinnedTasksMigrated", true}, {"enabledModules", trailing}, {"moduleSettings", QVariantMap{}},
-        {"moduleZones", zones}, {"edge", 0}, {"screen", ""}, {"iconSize", 40}, {"zoom", 1.5},
+        {"launcherStacks", QVariantList{}}, {"moduleZones", zones}, {"edge", 0}, {"screen", ""}, {"iconSize", 40}, {"zoom", 1.5},
         {"dockShadowRole", "custom"}, {"dockShadowColor", "#000000"}, {"dockShadowX", 0}, {"dockShadowY", 2}, {"dockShadowStrength", 0}, {"dockShadowSize", 12},
         {"iconShadowRole", "custom"}, {"iconShadowColor", "#000000"}, {"iconShadowX", 0}, {"iconShadowY", 2}, {"iconShadowStrength", 0}, {"iconShadowSize", 6},
         {"grayscaleIcons", false}, {"tintIcons", false}, {"iconTintRole", "highlight"},
@@ -271,6 +271,25 @@ QVariantMap DockSettings::normalized(const QVariantMap &input)
         if (!launchers.contains(canonical)) launchers << canonical;
     }
     result["launchers"] = launchers;
+    // Members remain native launchers. Removing a pin from any settings entry
+    // point also removes its membership and dissolves a one-member stack.
+    QVariantList stacks;
+    QSet<QString> used, ids;
+    for (const auto &value : result.value("launcherStacks").toList()) {
+        const auto stack = value.toMap();
+        const auto id = stack.value("id").toString();
+        if (id.isEmpty() || ids.contains(id)) continue;
+        QStringList members;
+        for (const auto &member : stack.value("members").toStringList()) {
+            if (launchers.contains(member) && !used.contains(member) && !members.contains(member)) members << member;
+        }
+        if (members.size() < 2) continue;
+        for (const auto &member : members) used.insert(member);
+        ids.insert(id);
+        const auto anchor = stack.value("anchor").toString();
+        stacks << QVariantMap{{"anchor", members.contains(anchor) ? anchor : members.first()}, {"id", id}, {"name", stack.value("name").toString().trimmed()}, {"members", members}};
+    }
+    result["launcherStacks"] = stacks;
     return result;
 }
 static QVariantMap mergeChanges(QVariantMap merged, const QVariantMap &changes)

@@ -32,6 +32,9 @@ DropArea {
     property string kind: ""
     property var launchers: []
     property var preview: null
+    property var stackAt: null
+    property var dropOnStack: null
+    property var stackTarget: null
     property bool folderInsertion: false
     property bool located: false
     property point dragPoint: Qt.point(0, 0)
@@ -39,7 +42,7 @@ DropArea {
     signal targetChangedDuringDrag(int row)
     signal openedFiles(int row)
     function clear() {
-        folderDwell.stop(); folderInsertion = false; preview = null;
+        folderDwell.stop(); folderInsertion = false; preview = null; stackTarget = null;
         runningTask = false; located = false; localFiles = false; kind = ""; launchers = []; dwell.stop();
         target.bind(null, -1);
     }
@@ -47,11 +50,14 @@ DropArea {
         if (!afterScroll && located && point.x === dragPoint.x && point.y === dragPoint.y) return;
         dragPoint = point;
         located = true;
+        if (kind === "stackMember") {
+            preview = insertionAt(point, kind);
+            return;
+        }
         if (kind === "applications" || kind === "directories") {
-            if (folderInsertion || (kind === "applications" && (!runningTask || pinZoneContains(point)) && !moduleEntryAt?.(point)?.localFileMove))
-                preview = insertionAt(point, kind);
-            else
-                preview = null;
+            const canPin = kind === "applications" && (!runningTask || pinZoneContains(point)) && !moduleEntryAt?.(point)?.localFileMove;
+            stackTarget = canPin && launchers.length === 1 ? stackAt?.(point) ?? null : null;
+            preview = !stackTarget && (folderInsertion || canPin) ? insertionAt(point, kind) : null;
             return;
         }
         if (kind !== "documents" || !tasksSource) return;
@@ -103,7 +109,12 @@ DropArea {
         if (action === Qt.MoveAction) {
             accepted = plan.localFiles && moduleDrop && moduleDrop(point, urls);
         } else if (kind === "applications") {
-            accepted = tasksSource.insertLaunchers(plan.launchers, preview?.before ?? "");
+            if (stackTarget) {
+                accepted = plan.launchers.length === 1 && plan.launchers[0] === launchers[0]
+                    && stackAt(point) === stackTarget && dropOnStack(plan.launchers[0], stackTarget);
+            } else {
+                accepted = tasksSource.insertLaunchers(plan.launchers, preview?.before ?? "");
+            }
         } else if (kind === "directories") {
             if (folderInsertion) {
                 accepted = preview ? directoryReceiver.insertDirectories(preview.moduleId, preview.before, urls)

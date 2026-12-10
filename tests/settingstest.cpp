@@ -7,6 +7,26 @@ class SettingsTest : public QObject
 {
     Q_OBJECT
 private Q_SLOTS:
+    void launcherStackMembership() {
+        QTemporaryDir dir;
+        const QString a = "applications:a.desktop", b = "applications:b.desktop", c = "applications:c.desktop";
+        const auto path = dir.filePath("dock.ini");
+        {
+            DockSettings settings(path, true);
+            const QVariantMap group{{"id","tools"},{"name","Utilities"},{"anchor",b},{"members",QStringList{a,b,c,a}}};
+            QVERIFY(settings.apply({{"launchers",QStringList{a,b,c}},{"launcherStacks",QVariantList{group}}}));
+        }
+        DockSettings restored(path, true);
+        auto group = restored.values().value("launcherStacks").toList().first().toMap();
+        QCOMPARE(group.value("members").toStringList(), QStringList({a,b,c}));
+        QCOMPARE(group.value("anchor").toString(), b);
+        QVERIFY(restored.saveLaunchers({a,c}));
+        group = restored.values().value("launcherStacks").toList().first().toMap();
+        QCOMPARE(group.value("anchor").toString(), a);
+        QVERIFY(restored.saveLaunchers({c}));
+        QVERIFY(restored.values().value("launcherStacks").toList().isEmpty());
+        QCOMPARE(restored.values().value("launchers").toStringList(), QStringList{c});
+    }
     void independentDocksAndOutputs() {
         QTemporaryDir dir;
         const auto file = dir.filePath("dock.ini");

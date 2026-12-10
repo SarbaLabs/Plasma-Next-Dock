@@ -152,6 +152,54 @@ private Q_SLOTS:
         QVERIFY(dock.mask().isEmpty());
     }
 
+    void fanCaptionAndIconReceiveInputSeparately() {
+        QQuickWindow popup;
+        popup.setFlags(Qt::Popup);
+        popup.resize(360, 200);
+        QQuickItem surface(popup.contentItem());
+        surface.setSize(popup.size());
+        QQuickItem row(&surface);
+        row.setPosition({40, 32});
+        row.setRotation(15);
+        QQuickItem label(&row), icon(&row);
+        label.setSize({140, 20});
+        icon.setPosition({154, -6});
+        icon.setSize({32, 32});
+        const QVariantMap entry{{"label", QVariant::fromValue(&label)}, {"icon", QVariant::fromValue(&icon)}};
+        DockController controller(&popup);
+        controller.updatePopupSurface(&surface, {4, 4, 4, 4}, false, 1, true, {entry});
+        const auto mask = popup.mask();
+        QVERIFY(mask.contains(label.mapToScene({10, 10}).toPoint()));
+        QVERIFY(mask.contains(icon.mapToScene({16, 16}).toPoint()));
+        QVERIFY(!mask.contains(row.mapToScene({147, 10}).toPoint()));
+        QVERIFY(!mask.contains(row.mapToScene({50, 28}).toPoint()));
+    }
+
+    void stackMemberTracksPopupAndDockInScreenCoordinates() {
+        QQuickWindow dock, popup;
+        DockController controller(&dock);
+        QQuickItem dockItem(dock.contentItem());
+        controller.setPointerTarget(&dockItem);
+        popup.setFlags(Qt::Popup);
+        QQuickItem surface(popup.contentItem());
+        surface.setSize({100, 100});
+        controller.updatePopupSurface(&surface, {4, 4, 4, 4}, false, 0, false);
+        QSignalSpy events(&controller, &DockController::stackMemberPointer);
+        controller.setStackMemberGrab(true);
+        QMouseEvent move(QEvent::MouseMove, {2, 3}, {300, 410}, Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(&popup, &move);
+        QMouseEvent release(QEvent::MouseButtonRelease, {5, 9}, {310, 460}, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(&dock, &release);
+        QCOMPARE(events.size(), 2);
+        QCOMPARE(events[0][0].toPointF(), QPointF(300, 410));
+        QCOMPARE(events[0][1].toBool(), false);
+        QCOMPARE(events[1][0].toPointF(), QPointF(310, 460));
+        QCOMPARE(events[1][1].toBool(), true);
+        controller.setStackMemberGrab(false);
+        QCoreApplication::sendEvent(&popup, &move);
+        QCOMPARE(events.size(), 2);
+    }
+
     void popupResizeTracksTheReleaseOutsideItsWindow() {
         QQuickWindow dock;
         DockController controller(&dock);

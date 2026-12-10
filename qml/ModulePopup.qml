@@ -11,6 +11,12 @@ Controls.Popup {
     required property Item paletteSource
     property int preferredWidth: 640
     property string moduleId: ""
+    property var currentEntry: null
+    readonly property Item content: loader.item
+    readonly property bool fitted: !!content && "preferredSize" in content
+    readonly property bool shaped: fitted && !!content.shaped
+    readonly property int contentWidthLimit: Math.max(1, outputSize.width - 2 * (inset + 12) - (verticalDock ? host.modulePopupDepth : 0))
+    readonly property int contentHeightLimit: Math.max(1, outputSize.height - 2 * (inset + 12) - (verticalDock ? 0 : host.modulePopupDepth))
     property url contentUrl
     readonly property var options: dockOptions.moduleSettings?.[moduleId] ?? ({})
     readonly property var radii: ["tl","tr","br","bl"].map(key => Number(options[key] ?? 10))
@@ -24,8 +30,8 @@ Controls.Popup {
     property size dragSize: Qt.size(0,0)
     readonly property bool verticalDock: dockOptions.edge >= 2
     property point trigger
-    readonly property int panelWidth: Math.min(outputSize.width, (dragSize.width || Number(options.width ?? preferredWidth)) + inset * 2)
-    readonly property int panelHeight: Math.min(outputSize.height, (dragSize.height || Number(options.height ?? 490)) + inset * 2)
+    readonly property int panelWidth: Math.min(outputSize.width, (fitted ? Math.min(contentWidthLimit, content.preferredSize.width) + 16 : dragSize.width || Number(options.width ?? preferredWidth)) + inset * 2)
+    readonly property int panelHeight: Math.min(outputSize.height, (fitted ? Math.min(contentHeightLimit, content.preferredSize.height) + 16 : dragSize.height || Number(options.height ?? 490)) + inset * 2)
     readonly property real along: verticalDock ? trigger.y : trigger.x
     readonly property int panelLength: verticalDock ? panelHeight : panelWidth
     readonly property int panelDepth: verticalDock ? panelWidth : panelHeight
@@ -34,7 +40,7 @@ Controls.Popup {
     // The grabbed popup must also be a valid parent for a context menu on the
     // farthest dock icon. Only the visible panel gets an input/blur region.
     readonly property int frameLength: keyboardSurface ? (verticalDock ? keyboardSurface.height : keyboardSurface.width) : Math.min(verticalDock ? outputSize.height : outputSize.width,
-        Math.max(panelLength, Math.ceil(2 * Math.max(along, (verticalDock ? host.height : host.width) - along))))
+        Math.max(panelLength, shaped ? 2 * Math.max(fanButtonAnchor, panelLength - fanButtonAnchor) : 0, Math.ceil(2 * Math.max(along, (verticalDock ? host.height : host.width) - along))))
     readonly property int frameDepth: keyboardSurface ? (verticalDock ? keyboardSurface.width : keyboardSurface.height) : Math.min(verticalDock ? outputSize.width : outputSize.height,
         Math.max(dockGap + panelDepth, verticalDock ? host.width : host.height))
     implicitWidth: verticalDock ? frameDepth : frameLength
@@ -45,15 +51,17 @@ Controls.Popup {
     readonly property real buttonInFrame: along + (verticalDock
         ? (host.Window.window?.y ?? 0) - (canvas.Window.window?.y ?? 0)
         : (host.Window.window?.x ?? 0) - (canvas.Window.window?.x ?? 0))
-    readonly property int panelStart: Math.round(Math.max(0, Math.min(frameLength - panelLength, buttonInFrame - panelLength / 2)))
+    readonly property real fanButtonAnchor: shaped ? content.fanAnchor + inset + 8 : 0
+    readonly property int panelStart: Math.round(Math.max(0, Math.min(frameLength - panelLength, buttonInFrame - (shaped ? fanButtonAnchor : panelLength / 2))))
     readonly property int panelInset: Math.min(dockGap, frameDepth - panelDepth)
     readonly property int panelX: !verticalDock ? panelStart : dockOptions.edge === 2 ? panelInset : frameDepth - panelDepth - panelInset
     readonly property int panelY: verticalDock ? panelStart : dockOptions.edge === 1 ? panelInset : frameDepth - panelDepth - panelInset
     closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
-    function showEntry(entry, icon) {
-        if (visible) { close(); return; }
-        const url = dockModules.metadata(entry.moduleId).popupUrl;
+    function showEntry(entry, icon, overrideUrl) {
+        if (visible && currentEntry?.id === entry.id && moduleId === entry.moduleId) { close(); return; }
+        const url = overrideUrl || dockModules.metadata(entry.moduleId).popupUrl;
         if (!url) return;
+        currentEntry = entry;
         preferredWidth = entry.preferredPopupWidth || 640;
         moduleId = entry.moduleId;
         contentUrl = url;
@@ -67,12 +75,39 @@ Controls.Popup {
             return;
         }
         dockMenuAnchor.prepare(host, Qt.point(ax, ay), edge, false, true);
-        x = edge === 2 ? ax : edge === 3 ? ax-width : ax-width/2;
-        y = edge === 0 ? ay-height : edge === 1 ? ay : ay-height/2;
+        x = Qt.binding(() => edge === 2 ? ax : edge === 3 ? ax-width : ax-width/2);
+        y = Qt.binding(() => edge === 0 ? ay-height : edge === 1 ? ay : ay-height/2);
         open();
     }
+    readonly property bool forDocument: !!keyboardSurface && moduleId === "#pinned"
+    readonly property bool overCorridor: corridor.containsDrag
+    // Modules are loaded from disk. Supply the same renderer used by the dock
+    // through the popup host so each fan caption can draw its own small surface.
+    readonly property Component fanLabelBackground: Component {
+        CapsuleBackground {
+            corners: [4, 4, 4, 4]
+            edge: popup.capsule.edge
+            backgroundType: popup.capsule.backgroundType
+            customBackgroundColor: popup.capsule.customBackgroundColor
+            lowerColor: popup.capsule.lowerColor
+            topOpacity: popup.capsule.topOpacity
+            bottomOpacity: popup.capsule.bottomOpacity
+            midpoint: popup.capsule.midpoint
+            tintOpacity: popup.capsule.tintOpacity
+            customBorderColor: popup.capsule.customBorderColor
+            customBorderWidth: popup.capsule.customBorderWidth
+            borderOpacity: popup.capsule.borderOpacity
+            shadowEnabled: popup.host.dockShadowEnabled
+            shadowTint: surface.shadowTint
+        }
+    }
+    function containsPanelPoint(item, point) { return surface.contains(item.mapToItem(surface, point)); }
     function refreshSurface() {
-        if (opened) dockController.updatePopupSurface(surface, radii, dockOptions.edge >= 2, surface.customBorderWidth, !!dockOptions.systemBlur);
+        if (!opened) return;
+        const entries = shaped ? content.fanSurfaces() : [];
+        if (shaped && !entries.length) return;
+        dockController.updatePopupSurface(surface, radii, dockOptions.edge >= 2, surface.customBorderWidth, !!dockOptions.systemBlur, entries,
+            forDocument ? corridor.mapToItem(surface, Qt.rect(0,0,corridor.width,corridor.height)) : Qt.rect(0,0,0,0));
     }
     Component.onDestruction: if (keyboardSurface) keyboardSurface.Window.window.hide()
     onAboutToHide: if (keyboardSurface) keyboardSurface.Window.window.hide()
@@ -83,7 +118,7 @@ Controls.Popup {
     Connections {
         target: typeof dockModules === "undefined" ? null : dockModules
         function onEntriesChanged() {
-            if (popup.visible && !dockModules.entries.some(e => e.moduleId === popup.moduleId && e.popup)) popup.close();
+            if (popup.visible && popup.moduleId !== "#pinned" && !dockModules.entries.some(e => e.moduleId === popup.moduleId && e.id === popup.currentEntry?.id && e.popup)) popup.close();
         }
     }
     background: Item {
@@ -95,6 +130,7 @@ Controls.Popup {
             CapsuleBackground {
                 shadowEnabled: popup.host.dockShadowEnabled
                 shadowTint: popup.paletteSource.resolve(dockOptions.dockShadowRole, dockOptions.dockShadowColor, popup.paletteSource.shadowColor)
+                opacity: popup.shaped ? 0 : 1
                 id: surface
                 anchors.fill: parent
                 anchors.margins: popup.inset
@@ -125,6 +161,21 @@ Controls.Popup {
                 if (!surface.contains(p)) popup.close();
             }
         }
+        // Cover the route from the stack to the panel during an external drag.
+        // A stationary pointer in the dock margin must keep the grid open.
+        DropArea {
+            id: corridor
+            enabled: popup.forDocument
+            readonly property real lane: host.base
+            x: popup.verticalDock ? (dockOptions.edge === 2 ? 0 : popup.panelX + popup.panelWidth-popup.inset-1)
+                                  : popup.buttonInFrame-lane/2
+            y: popup.verticalDock ? popup.buttonInFrame-lane/2
+                                  : dockOptions.edge === 1 ? 0 : popup.panelY + popup.panelHeight-popup.inset-1
+            width: popup.verticalDock ? popup.panelInset+popup.inset+2 : lane
+            height: popup.verticalDock ? lane : popup.panelInset+popup.inset+2
+            onEntered: event => { event.accepted = event.hasUrls; }
+            onDropped: event => { event.accepted = false; Qt.callLater(popup.close); }
+        }
         Item { id: nestedAnchor; width: 1; height: 1 }
         Loader {
             id: loader
@@ -135,17 +186,20 @@ Controls.Popup {
             active: popup.visible
             source: popup.contentUrl
             onLoaded: {
+                if ("popupHost" in item) item.popupHost = popup;
                 item.configuration = Qt.binding(() => popup.options);
                 if ("launcherActions" in item) item.launcherActions = Qt.binding(() => popup.launcherActions);
             }
             Connections {
                 target: loader.item
+                ignoreUnknownSignals: true
+                function onShapeChanged() { Qt.callLater(popup.refreshSurface); }
                 function onEdited(changes) { dockSettings.updateModuleSettings(popup.moduleId, changes); }
                 function onDismiss() { popup.close(); }
             }
         }
         Repeater {
-            model: [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]]
+            model: popup.fitted ? [] : [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]]
             delegate: ResizeGrip {
                 required property var modelData
                 horizontal: modelData[0]

@@ -20,7 +20,8 @@ public:
     explicit DockController(QQuickWindow *window = nullptr, QObject *parent = nullptr);
     ~DockController() override;
     Q_INVOKABLE void captureDragRegion() { m_dragRegion = m_lastInput; }
-    Q_INVOKABLE bool insideDragRegion(QPointF position) const;
+    Q_INVOKABLE bool insideDragRegion(QPointF position, bool includeCurrent = false) const;
+    Q_INVOKABLE void setStackMemberGrab(bool active) { m_stackMemberGrab = active; }
     Q_INVOKABLE void showShortcutCursor(const QVariant &decoration, const QString &label);
     Q_INVOKABLE void clearShortcutCursor();
     QAbstractItemModel *model() const { return m_model; }
@@ -28,7 +29,7 @@ public:
     bool pointerHovered() const { return m_pointerHovered; }
     QPointF pointerPosition() const { return m_pointerPosition; }
     Q_INVOKABLE void beginPopupResize(QQuickItem *grip, QPointF press);
-    Q_INVOKABLE void updatePopupSurface(QQuickItem *item, const QList<qreal> &corners, bool vertical, qreal border, bool blur);
+    Q_INVOKABLE void updatePopupSurface(QQuickItem *item, const QList<qreal> &corners, bool vertical, qreal border, bool blur, const QVariantList &fanEntries = {}, QRectF corridor = {});
     Q_INVOKABLE void setPointerTarget(QQuickItem *target);
     bool overlapping() const { return m_overlapping; }
     bool hideRequested() const { return m_hideRequested; }
@@ -41,6 +42,7 @@ public:
     Q_INVOKABLE void setHovered(bool hovered);
     Q_INVOKABLE void setAttention(bool attention);
 Q_SIGNALS:
+    void stackMemberPointer(QPointF global, bool released);
     void popupResizeMoved(QPointF delta);
     void popupResizeFinished(bool commit);
     void pointerHoveredChanged();
@@ -61,6 +63,7 @@ private:
     QPointer<QQuickWindow> m_modulePopup;
     QPointF m_resizePress;
     bool m_resizingPopup = false;
+    bool m_stackMemberGrab = false;
     QList<QMetaObject::Connection> m_pointerConnections;
     QPointF m_pointerPosition;
     bool m_pointerPresent = false;

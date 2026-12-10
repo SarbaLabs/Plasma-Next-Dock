@@ -103,7 +103,7 @@ DockHost::~DockHost()
 }
 // Keyboard activation has no pointer serial for an xdg_popup grab. Give the
 // same Quick menu a temporary keyboard-capable layer on its own output.
-QQuickItem *DockHost::keyboardMenuSurface()
+QQuickItem *DockHost::keyboardMenuSurface(bool documentDrag)
 {
     if (!m_menuSurface) {
         m_menuSurface = std::make_unique<QQuickWindow>();
@@ -115,7 +115,7 @@ QQuickItem *DockHost::keyboardMenuSurface()
         selectOutput(layer, m_screen);
         layer->setAnchors(LayerShellQt::Window::Anchors(LayerShellQt::Window::AnchorTop) | LayerShellQt::Window::AnchorLeft);
         layer->setLayer(LayerShellQt::Window::LayerOverlay);
-        layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityExclusive);
+
         layer->setExclusiveZone(-1);
         layer->setScope(QStringLiteral("plasma-next-dock-menu"));
         auto *origin = new LayerSurfacePosition(m_menuSurface.get());
@@ -126,6 +126,12 @@ QQuickItem *DockHost::keyboardMenuSurface()
         connect(m_screen, &QScreen::geometryChanged, m_menuSurface.get(), resize);
         resize();
     }
+    // An external file drag carries no input serial for an xdg popup grab.
+    // Use the same output-bound layer as keyboard activation, without focus.
+    m_menuSurface->setProperty("dockDocumentDrag", documentDrag);
+    LayerShellQt::Window::get(m_menuSurface.get())->setKeyboardInteractivity(documentDrag
+        ? LayerShellQt::Window::KeyboardInteractivityNone : LayerShellQt::Window::KeyboardInteractivityExclusive);
+    if (documentDrag) m_menuSurface->setMask(QRegion(0,0,1,1));
     m_menuSurface->show();
     return m_menuSurface->contentItem();
 }
@@ -135,6 +141,7 @@ void DockHost::update(bool settingsOpen)
     // Opening or closing settings changes visibility policy even when all
     // drawing options are identical. Keep the existing QML bindings intact.
     if (options != m_options) {
+        m_taskRows.setStacks(options.value("launcherStacks").toList());
         m_taskRows.setLayout(options.value("moduleZones").toMap());
         if (m_options.value("enabledModules") != options.value("enabledModules")
             || m_options.value("moduleSettings") != options.value("moduleSettings")) {

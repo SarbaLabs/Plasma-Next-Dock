@@ -2,6 +2,8 @@
 #include "taskrows.h"
 #include <QDateTime>
 #include <QIcon>
+#include <KService>
+#include <QUrl>
 #include <algorithm>
 
 static constexpr int nativeRowRole = Qt::UserRole + 65536;
@@ -10,6 +12,8 @@ static constexpr int moduleEntryRole = nativeRowRole + 1;
 static constexpr int separatorRole = nativeRowRole + 2;
 static constexpr int zoneRole = nativeRowRole + 3;
 static constexpr int blockRole = nativeRowRole + 4;
+
+static constexpr int stackRole = nativeRowRole + 5;
 
 static QString entryKey(const QVariantMap &entry)
 {
@@ -44,6 +48,8 @@ void TaskRows::setTaskModel(QAbstractItemModel *model)
     for (const auto &connection : std::as_const(m_connections)) disconnect(connection);
     m_connections.clear();
     m_ids.clear();
+    m_stackHidden.clear();
+    m_stackLeaders.clear();
     m_roles.clear();
     m_candidateRoles = {Qt::DisplayRole, Qt::DecorationRole};
     if (model) {
@@ -51,7 +57,7 @@ void TaskRows::setTaskModel(QAbstractItemModel *model)
         const auto roles = model->roleNames();
         for (auto it = roles.begin(); it != roles.end(); ++it) m_roles.insert(it.value(), it.key());
         for (const auto key : {"IsLauncher", "HasLauncher", "AppName", "AppId", "Activities",
-                               "VirtualDesktops", "IsOnAllVirtualDesktops", "LastActivated"}) {
+                               "VirtualDesktops", "IsOnAllVirtualDesktops", "LastActivated", "WinIdList", "LauncherUrlWithoutIcon", "LauncherUrl"}) {
             if (m_roles.contains(key)) m_candidateRoles.insert(m_roles.value(key));
         }
         m_connections << connect(model, &QAbstractItemModel::rowsInserted, this, &TaskRows::queueRefresh)
@@ -86,6 +92,7 @@ void TaskRows::queueRefresh()
 void TaskRows::refresh()
 {
     m_pending = false;
+    refreshStacks();
     QHash<QPersistentModelIndex, QString> ids;
     QVariantList candidates;
     bool hasPins = false;
@@ -177,6 +184,87 @@ void TaskRows::applyEntries()
     if (reordered) { invalidate(); queueLayoutRoles(); }
 }
 
+static QString launcherIdentity(const QUrl &url)
+{
+    if (url.isLocalFile()) {
+        const auto service = KService::serviceByDesktopPath(url.toLocalFile());
+        if (service) return service->storageId();
+    }
+    return url.scheme() == "applications" ? url.path() : url.toString(QUrl::FullyEncoded);
+}
+
+QString TaskRows::launcherKey(const QModelIndex &source) const
+{
+    auto url = source.data(m_roles.value("LauncherUrlWithoutIcon", -1)).toUrl();
+    if (url.isEmpty()) url = source.data(m_roles.value("LauncherUrl", -1)).toUrl();
+    return launcherIdentity(url);
+}
+
+int TaskRows::launcherRow(const QUrl &url) const
+{
+    const auto key = launcherIdentity(url);
+    for (int i = 0; m_tasks && i < m_tasks->rowCount(); ++i)
+        if (launcherKey(m_tasks->index(i, 0)) == key) return i;
+    return -1;
+}
+
+void TaskRows::setStacks(const QVariantList &stacks)
+{
+    if (m_stacks == stacks) return;
+    m_stacks = stacks;
+    m_stackByLauncher.clear();
+    for (const auto &value : stacks) {
+        const auto stack = value.toMap();
+        for (const auto &member : stack.value("members").toStringList())
+            m_stackByLauncher.insert(launcherIdentity(QUrl(member)), stack);
+    }
+    refreshStacks();
+}
+
+void TaskRows::refreshStacks()
+{
+    QHash<QPersistentModelIndex, QVariantMap> leaders;
+    QSet<QPersistentModelIndex> hidden;
+    QHash<QString, QPersistentModelIndex> representatives;
+    QHash<QString, QVariantList> windowRows;
+    QHash<QString, QStringList> windowIds;
+    for (int i = 0; !m_stackByLauncher.isEmpty() && m_tasks && i < m_tasks->rowCount(); ++i) {
+        const auto row = m_tasks->index(i, 0);
+        if (!pinned(row)) continue;
+        const auto key = launcherKey(row);
+        const auto stack = m_stackByLauncher.constFind(key);
+        if (stack == m_stackByLauncher.cend()) continue;
+        const auto id = stack->value("id").toString();
+        const auto ids = row.data(m_roles.value("WinIdList", -1)).toList();
+        if (!ids.isEmpty()) {
+            windowRows[id].append(i);
+            for (const auto &win : ids) windowIds[id].append(win.toString());
+        }
+        if (representatives.contains(id)) {
+            const auto previous = representatives.value(id);
+            const auto anchor = launcherIdentity(stack->value("anchor").toUrl());
+            if (key != anchor || launcherKey(previous) == anchor) {
+                hidden.insert(row);
+                continue;
+            }
+            hidden.insert(previous);
+            leaders.remove(previous);
+        }
+        representatives.insert(id, row);
+        leaders.insert(row, *stack);
+    }
+    for (auto it = representatives.cbegin(); it != representatives.cend(); ++it) {
+        auto &group = leaders[it.value()];
+        group["windowRows"] = windowRows.value(it.key());
+        group["windowIds"] = windowIds.value(it.key());
+    }
+    if (leaders == m_stackLeaders && hidden == m_stackHidden) return;
+    m_stackHidden.swap(hidden);
+    m_stackLeaders.swap(leaders);
+    invalidate();
+    if (rowCount()) Q_EMIT dataChanged(index(0, 0), index(rowCount()-1, 0), {stackRole});
+}
+
 void TaskRows::setLayout(const QVariantMap &zones)
 {
     QStringList blocks;
@@ -221,7 +309,7 @@ bool TaskRows::filterAcceptsRow(int row, const QModelIndex &parent) const
 {
     if (parent.isValid()) return false;
     const auto source = m_join.mapToSource(m_join.index(row, 0));
-    return source.model() == &m_generic || pinned(source) || m_order.contains(keyFor(source));
+    return !m_stackHidden.contains(source) && (source.model() == &m_generic || pinned(source) || m_order.contains(keyFor(source)));
 }
 
 bool TaskRows::lessThan(const QModelIndex &left, const QModelIndex &right) const
@@ -259,6 +347,7 @@ int TaskRows::visualRow(int nativeRow) const
 QHash<int, QByteArray> TaskRows::roleNames() const
 {
     auto roles = m_tasks ? m_tasks->roleNames() : QAbstractItemModel::roleNames();
+    roles.insert(stackRole, "launcherStack");
     roles.insert(nativeRowRole, "nativeTaskRow");
     roles.insert(moduleEntryRole, "moduleEntry");
     roles.insert(blockRole, "dockBlock");
@@ -281,6 +370,7 @@ QVariant TaskRows::data(const QModelIndex &idx, int role) const
 {
     if (!idx.isValid()) return {};
     const auto source = m_join.mapToSource(mapToSource(idx));
+    if (role == stackRole) return m_stackLeaders.contains(source) ? QVariant(m_stackLeaders.value(source)) : QVariant();
     if (role == blockRole) return block(source);
     if (role == zoneRole) return zone(source);
     if (role == nativeRowRole) return source.model() == m_tasks ? source.row() : -1;

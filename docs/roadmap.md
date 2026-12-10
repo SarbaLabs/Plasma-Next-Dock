@@ -51,3 +51,13 @@ Validated on CachyOS. Dragging a pinned application or folder outside the dock
 closes the gap immediately and enables unpinning after one second. This
 replaces shortcut removal via Trash. Removable media retain their Trash
 actions for unmount and eject.
+
+### Folder previews
+
+Fan, Grid, List and Automatic are available per folder. The maintainer's
+desktop acceptance is pending.
+
+### Pinned application groups
+
+Pinned launchers can share a named, scrollable grid per dock. Both incoming and pinned applications can form or join a group with a one-second center hover. A member can be dragged back between dock pins or unpinned by holding it outside both surfaces. Document drags
+can target individual members. The maintainer's desktop acceptance is pending.

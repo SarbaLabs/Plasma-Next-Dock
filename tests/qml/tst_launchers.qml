@@ -5,6 +5,24 @@ import org.kde.taskmanager as TaskManager
 TestCase {
     name: "NativeLaunchers"
     when: windowShown
+    function test_extractAndUnpinGroupAnchor() {
+        const saved = JSON.parse(JSON.stringify(dockSettings.values));
+        const component = Qt.createComponent("qrc:/qml/LauncherStacks.qml");
+        const store = createTemporaryObject(component, this, {settings: dockSettings, tasks: null, rows: null});
+        const pins = ["anchor", "middle", "tail", "member", "other"].map(s => "applications:" + s + ".desktop");
+        const [anchor, middle, tail, member, other] = pins;
+        const group = {id: "g", members: [anchor, member, other], anchor};
+        try {
+            verify(dockSettings.apply({launchers: pins, launcherStacks: [group]}));
+            verify(store.extract("g", anchor, tail));
+            compare(dockSettings.values.launchers, [member, middle, anchor, tail, other]);
+            compare(dockSettings.values.launcherStacks[0].anchor, member);
+            verify(store.extract("g", member, "", true));
+            compare(dockSettings.values.launchers, [other, middle, anchor, tail]);
+            compare(dockSettings.values.launcherStacks.length, 0);
+            verify(!store.extract("g", member, "", true));
+        } finally { dockSettings.apply(saved); }
+    }
     function test_externalInsertionAndDeduplication() {
         const saved = JSON.parse(JSON.stringify(dockSettings.values));
         const component = Qt.createComponent("qrc:/qml/LiveTasks.qml");

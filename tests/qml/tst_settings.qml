@@ -4,6 +4,39 @@ import QtTest
 TestCase {
     name: "SettingsInterface"
     when: windowShown
+    function test_folderPreviewCapacity() {
+        const component = Qt.createComponent(String(foldersSettingsUrl).replace("Settings.qml","Popup.qml"));
+        compare(component.status,Component.Ready,component.errorString());
+        const folder = String(testEnvironment.folderPreviewFixture());
+        const popup = component.createObject(this,{popupHost:{currentEntry:{id:folder},contentWidthLimit:620,contentHeightLimit:370}});
+        verify(popup);
+        try {
+            for (const mode of ["auto","fan","grid","list"]) {
+                popup.configuration = {folders:[{url:folder,view:mode}]};
+                tryCompare(popup,"view",mode === "auto" ? "grid" : mode);
+                tryVerify(() => popup.shown + popup.remainder === 40);
+                verify(popup.remainder > 0);
+                if (mode === "fan") {
+                    verify(popup.shown <= 11);
+                    popup.width = popup.preferredSize.width;
+                    popup.height = popup.preferredSize.height;
+                    const entries = popup.fanSurfaces();
+                    compare(entries.length, popup.shown + 1);
+                    const slope = item => {
+                        const a = item.mapToItem(popup, 0, 0);
+                        const b = item.mapToItem(popup, 10, 0);
+                        return (b.y - a.y) / (b.x - a.x);
+                    };
+                    compare(slope(entries[0].label), 0);
+                    const tip = entries[entries.length - 1];
+                    verify(Math.abs(slope(tip.label)) > 0.05);
+                    verify(Math.abs(slope(tip.label) - slope(tip.icon)) < 0.001);
+                    verify(tip.label.height < tip.icon.height);
+                }
+                verify(popup.preferredSize.height <= 370);
+            }
+        } finally { popup.destroy(); }
+    }
     function test_folderEditor() {
         const host = Qt.createComponent("qrc:/qml/ModuleSettingsHost.qml");
         const loader = host.createObject(this, {profile: dockSettings});
@@ -19,7 +52,9 @@ TestCase {
         compare(editor.rows.length, 2);
         editor.move("file:///tmp", 0);
         compare(editor.rows[0].name, "tmp");
+        editor.updateShortcut("file:///usr", {view:"list"});
         editor.setIcon("file:///usr", "folder-red");
+        compare(editor.rows[1].view,"list");
         compare(editor.rows[1].icon, "folder-red");
         sort.activated(1);
         verify(!editor.manual);

@@ -120,7 +120,7 @@ Item {
     // Wayland requires the popup anchor to lie inside the parent surface.
     // A large edge gap can put it beyond the drawing canvas. Keep the extra
     // transparent space outside the dock's input and exclusive regions.
-    readonly property real popupAnchorPad: typeof dockModules !== "undefined" && dockModules.entries.some(entry => entry.popup)
+    readonly property real popupAnchorPad: dockOptions.launcherStacks?.length || (typeof dockModules !== "undefined" && dockModules.entries.some(entry => entry.popup))
         ? Math.max(0, modulePopupDepth + 1 - canvasDepth) : 0
     readonly property real inwardPad: Math.min(Math.max(shadowExtent, popupAnchorPad),
         Math.max(0, (vertical ? outputSize.width : outputSize.height) - canvasDepth))
@@ -128,6 +128,70 @@ Item {
     height: vertical ? canvasLength + startPad + endPad : canvasDepth + inwardPad
     readonly property rect interactionBounds: Qt.rect(vertical ? (dockOptions.edge === 3 ? inwardPad : 0) : startPad,
         vertical ? startPad : (dockOptions.edge === 0 ? inwardPad : 0), vertical ? canvasDepth : canvasLength, vertical ? canvasLength : canvasDepth)
+    LauncherStacks { id: stacks; settings: dockSettings; tasks: taskSource.item; rows: root.taskRows }
+    readonly property alias stackStore: stacks
+    readonly property bool stackDragOverDock: !!documentStackDwell.targetSlot && externalDrop.containsDrag
+    property var internalGroupCandidate: null
+    readonly property var groupCandidate: dragging ? internalGroupCandidate : externalDrop.stackTarget
+    readonly property string groupSource: dragging ? draggedLauncher : (externalDrop.launchers[0] || "")
+    readonly property string groupTargetKey: groupCandidate?.launchKey || ""
+    readonly property string groupTargetId: groupCandidate?.stack?.id || ""
+    property bool groupReady: false
+    onGroupTargetKeyChanged: resetStackDwell()
+    onGroupTargetIdChanged: resetStackDwell()
+    function resetStackDwell() {
+        groupReady = false;
+        if (groupTargetKey) stackDwell.restart(); else stackDwell.stop();
+    }
+    Timer { id: stackDwell; interval: 1000; onTriggered: root.groupReady = !!root.groupCandidate }
+    // Resolve both gestures against the same slots with the insertion gap
+    // removed. The preview animation must never move the target under a still pointer.
+    function pinCenter(slot) {
+        const position = axisFrame.pinHitLayout.positions[slot.index];
+        if (!position) return NaN;
+        return position.group.x + position.offset - (slot.scrollPane?.contentX ?? 0) + slot.size / 2;
+    }
+    function centeredPin(p, source = "", exclude = -1) {
+        const axis = axisFrame.mapFromItem(root, p).x;
+        for (let i = 0; i < repeater.count; ++i) {
+            const slot = repeater.slotAt(i);
+            if (i === exclude || !slot?.pinned || !slot.visible || slot.entry || !slot.launchKey
+                    || slot.launchKey === source || !insideSlotZone(slot, p)) continue;
+            const lane = slot.inputItem;
+            const depth = lane.mapFromItem(root, p).y;
+            if (depth >= 0 && depth < lane.height && Math.abs(axis - pinCenter(slot)) < slot.size * 0.36)
+                return slot;
+        }
+        return null;
+    }
+    function internalStackAt(p) {
+        return shortcutDrag && !draggedModuleEntry && dockController.insideDragRegion(p)
+            ? centeredPin(p, draggedLauncher, dragIndex) : null;
+    }
+    function openStack(slot, forDrop = false) {
+        if (!slot?.stack) return;
+        modulePopup.active = true;
+        if (forDrop) modulePopup.item.keyboardSurface = dockHost.keyboardMenuSurface(true);
+        modulePopup.item.showEntry({id: slot.stack.id, moduleId: "#pinned"}, slot.iconItem, Qt.resolvedUrl("StackPopup.qml"));
+    }
+    function clearStackInsertion() {
+        if (externalDrop.kind === "stackMember") externalDrop.clear();
+    }
+    function stackMemberDestination(point, inPanel) {
+        if (inPanel || !dockController.insideDragRegion(point, true)) {
+            clearStackInsertion();
+            return inPanel ? "panel" : "outside";
+        }
+        // A member is already pinned. Reuse the positional preview and edge
+        // scrolling without starting a file drag or offering it to Trash.
+        externalDrop.kind = "stackMember";
+        externalDrop.locate(point);
+        return externalDrop.pinZoneContains(point) ? "pins" : "dock";
+    }
+    function extractStackMember(id, member) {
+        if (externalDrop.kind !== "stackMember" || (!dockOptions.taskSort && !externalDrop.preview)) return false;
+        return stacks.extract(id, member, externalDrop.preview?.before || "");
+    }
     property int dragDestination: -1
     property int trashDropRow: -1
     property string draggedLauncher: ""
@@ -234,7 +298,7 @@ Item {
         case Qt.Key_End: selectKeyboardRow(repeater.count - 1, -1); break;
         case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space:
             if (event.isAutoRepeat) break;
-            if (selected.model.IsGroupParent) previewPanel.showForKeyboard(selected.previewOwner);
+            if (!selected.stack && selected.model.IsGroupParent) previewPanel.showForKeyboard(selected.previewOwner);
             else { keyboardItem = null; selected.activateEntry(); }
             break;
         default: {
@@ -291,11 +355,15 @@ Item {
     }
     function finishDrag(commit = false, position = null) {
         if (!dragging) return;
-        const from = dragIndex, to = dragDestination, source = draggedModuleEntry;
+        const from = dragIndex, source = draggedModuleEntry;
+        const to = dragDestination;
         const target = repeater.slotAt(to);
         const moving = repeater.slotAt(from);
         const atTrash = commit && position && trashAt(position) >= 0;
         const outside = commit && position && shortcutDrag && !atTrash && !dockController.insideDragRegion(position);
+        const group = commit && groupReady && groupCandidate && internalStackAt(position) === groupCandidate ? groupCandidate : null;
+        const groupKey = group?.launchKey, groupId = group?.stack?.id;
+        internalGroupCandidate = null;
         let action = atTrash ? trashAction : "";
         if (outside && removalArmed) {
             if (!source && moving?.pinned && moving.launchKey === draggedLauncher) action = "unpin";
@@ -306,7 +374,9 @@ Item {
         trashDropRow = -1;
         dragIndex = -1;
         dragDestination = -1;
-        if (action) {
+        if (groupKey) {
+            stacks.combine(draggedLauncher, groupKey, groupId);
+        } else if (action) {
             if (source) dockModules.trigger(source.moduleId, source.id, action);
             else if (taskSource.item.pinned(draggedLauncher))
                 taskSource.item.togglePinned(draggedLauncher);
@@ -490,7 +560,8 @@ Item {
                 if (slot.lastMinimizeTarget === target && slot.publishedIds === slot.windowIds) continue;
                 minimizeAnchor.x = x; minimizeAnchor.y = y;
                 minimizeAnchor.width = width; minimizeAnchor.height = height;
-                taskSource.item.publishMinimizeTarget(root.nativeRow(row), target, minimizeAnchor);
+                for (const native of slot.stack?.windowRows || [root.nativeRow(row)])
+                    taskSource.item.publishMinimizeTarget(native, target, minimizeAnchor);
                 slot.lastMinimizeTarget = target;
                 slot.publishedIds = slot.windowIds;
             }
@@ -622,13 +693,14 @@ Item {
         rotation: root.vertical ? 90 : 0
         readonly property var layout: measure(false)
         readonly property var restingLayout: measure(true)
-        function measure(resting) {
+        readonly property var pinHitLayout: root.insertionRow >= 0 && externalDrop.kind !== "directories" ? measure(false, false) : layout
+        function measure(resting, includeGap = true) {
             // Re-read slot identities after inserts, removals and same-count replacements.
             const revision = root.modelRevision;
             const weights = resting || root.maximum === root.base ? null : zoomFrames.wave.weights;
             const items = [];
             for (let row = 0; row <= repeater.count; ++row) {
-                if (row === root.insertionRow) {
+                if (includeGap && row === root.insertionRow) {
                     const block = externalDrop.preview?.moduleId || "#pinned";
                     items.push({row: -1, block, zone: root.zoneOf(block), width: root.insertionSpace - taskRow.spacing});
                 }
@@ -727,7 +799,8 @@ Item {
                             }
                             onSeparatorChanged: Qt.callLater(root.syncTaskCount)
                             function activateEntry() {
-                                if (entry?.popup) modulePopup.openEntry(entry, icon);
+                                if (stack) root.openStack(slot);
+                                else if (entry?.popup) modulePopup.openEntry(entry, icon);
                                 else if (entry) dockModules.activate(entry.moduleId, entry.id);
                                 else if (nativeIndex >= 0) taskSource.item.activate(nativeIndex);
                             }
@@ -757,12 +830,14 @@ Item {
                             readonly property real size: root.magnifiedSize(animatedFactor)
                             property alias menuStatus: taskStatus
                             property alias previewOwner: taskTip
-                            readonly property string windowIds: (model.WinIdList || []).join(",")
+                            readonly property string windowIds: (stack?.windowIds || model.WinIdList || []).join(",")
                             property string publishedIds: ""
                             property rect lastMinimizeTarget
                             onWindowIdsChanged: { publishedIds = ""; root.queueGeometry(); }
                             property alias iconItem: icon
                             property alias inputItem: inputLane
+                            readonly property var stack: model.launcherStack ?? null
+                            readonly property bool previewStack: root.groupReady && (root.dragging ? root.dragIndex === index : root.groupCandidate === slot)
                             readonly property bool pinned: !!model.IsLauncher || !!model.HasLauncher
                             onIndexChanged: {
                                 Qt.callLater(root.syncTaskCount);
@@ -868,8 +943,8 @@ Item {
                                     enabled: !overlays.audioHovered
                                     onTapped: {
                                         if (reorder.active) return;
-                                        if (slot.model.IsGroupParent && !dockOptions.groupClick) taskTip.showGroupWindows();
-                                        else if (slot.model.IsGroupParent && dockOptions.groupClick === 1) {
+                                        if (!slot.stack && slot.model.IsGroupParent && !dockOptions.groupClick) taskTip.showGroupWindows();
+                                        else if (!slot.stack && slot.model.IsGroupParent && dockOptions.groupClick === 1) {
                                             previewPanel.dismiss(); taskSource.item.cycle(root.nativeRow(slot.index), 1);
                                         }
                                         else { previewPanel.dismiss(); slot.activateEntry(); }
@@ -907,6 +982,7 @@ Item {
                                 opacity: slot.entry?.enabled === false ? 0.45 : (root.dragIndex === slot.index ? 0.65 : 1)
                                 readonly property bool active: dockOptions.iconHoverHighlight !== false && slot.taskHovered
                                 TaskIconArtwork {
+                                    visible: !slot.stack && !slot.previewStack
                                     anchors.centerIn: parent
                                     maximumSize: root.maximum
                                     paintedSize: icon.width
@@ -914,11 +990,28 @@ Item {
                                     shadowEnabled: root.iconShadowEnabled
                                     highlighted: icon.active || (!!root.trashAction && root.trashDropRow === slot.index)
                                     iconSource: {
+                                        if (slot.entry?.moduleId === "org.sarbalabs.folders" && modulePopup.item?.visible
+                                            && modulePopup.item.currentEntry?.id === slot.entry.id)
+                                            return ["go-bottom-symbolic", "go-top-symbolic", "go-first-symbolic", "go-last-symbolic"][dockOptions.edge];
                                         if (slot.entry?.moduleId === "org.sarbalabs.trash" && root.draggingUsbVolume)
                                             return "media-eject";
                                         return slot.entry?.icon || slot.model.decoration;
                                     }
                                     paletteSource: dockPalette
+                                }
+                                Loader {
+                                    anchors.fill: parent
+                                    active: !!slot.stack || slot.previewStack
+                                    sourceComponent: StackMosaic {
+                                        members: slot.previewStack ? [...(root.groupCandidate?.stack?.members || [root.groupTargetKey]), root.groupSource] : slot.stack?.members || []
+                                    }
+                                }
+                                Controls.Label {
+                                    visible: slot.previewStack
+                                    anchors.bottom: parent.top
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: root.groupCandidate?.stack ? i18n("Add to group") : i18n("Create group")
+                                    background: Rectangle { color: Kirigami.Theme.backgroundColor; radius: 3 }
                                 }
                                 Loader {
                                     active: slot.entry?.moduleId === "org.sarbalabs.trash" && root.draggingUsbVolume && !root.trashAction
@@ -954,25 +1047,26 @@ Item {
                                     objectName: "taskTip" + slot.index
                                     anchors.fill: parent
                                     location: root.tooltipLocation
-                                    mainText: slot.entry?.tooltip || slot.entry?.name || slot.model.AppName || slot.model.display || ""
+                                    mainText: slot.stack ? (slot.stack.name || i18n("Applications")) : slot.entry?.tooltip || slot.entry?.name || slot.model.AppName || slot.model.display || ""
                                     textFormat: Text.PlainText
                                     mainItem: previewPanel
-                                    interactive: !slot.entry && (!!slot.model.IsWindow || !!slot.model.IsGroupParent || dockOptions.showMediaControls !== false)
+                                    interactive: !slot.stack && !slot.entry && (!!slot.model.IsWindow || !!slot.model.IsGroupParent || dockOptions.showMediaControls !== false)
                                     // Deactivating any ToolTipArea schedules dismissal of Plasma's shared popup.
                                     // Settle the active areas when selecting the task, before Enter opens it.
                                     active: !root.dragging && !modulePopup.item?.visible && !contextMenu.visibleMenu && (!root.keyboardActive || root.keyboardItem === slot)
                                     onAboutToShow: {
-                                        previewPanel.windowsEnabled = !slot.entry && (dockOptions.showWindowPreviews !== false || forceWindows);
+                                        previewPanel.windowsEnabled = !slot.stack && !slot.entry && (dockOptions.showWindowPreviews !== false || forceWindows);
                                         forceWindows = false;
-                                        previewPanel.status = slot.entry ? null : taskStatus;
+                                        previewPanel.status = slot.entry || slot.stack ? null : taskStatus;
                                         previewPanel.applicationName = mainText;
                                         previewPanel.applicationIcon = slot.entry?.icon || slot.model.decoration;
-                                        if (slot.entry) windowPreviews.clear();
+                                        if (slot.entry || slot.stack) windowPreviews.clear();
                                         else windowPreviews.select(dockOptions.demo ? null : taskSource.item.tasks, slot.nativeIndex);
                                     }
                                 }
                                 StatusOverlay {
                                     id: overlays
+                                    visible: !slot.stack
                                     anchors.fill: parent
                                     z: 2
                                     status: taskStatus
@@ -1077,6 +1171,7 @@ Item {
                     launcherResolver.dragTaskLauncher(root.Window.window, slot.launchKey);
                     return;
                 }
+                if (slot?.stack) return;
                 const hasTrash = externalDrop.hasTrash;
                 // USB volumes can also be dragged to show why the target is unavailable.
                 root.draggedModuleEntry = slot?.entry?.reorderable || slot?.entry?.moduleId === "org.sarbalabs.folders" || (hasTrash
@@ -1092,6 +1187,7 @@ Item {
                         dockController.captureDragRegion();
                         const current = root.mapFromItem(null, centroid.scenePosition);
                         root.setShortcutOutside(!dockController.insideDragRegion(current));
+                        root.internalGroupCandidate = root.internalStackAt(current);
                     }
                 }
             }
@@ -1105,18 +1201,36 @@ Item {
             const p = root.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y);
             root.trashDropRow = externalDrop.hasTrash && (root.shortcutDrag || root.trashAction) ? root.trashAt(p) : -1;
             root.setShortcutOutside(root.shortcutDrag && root.trashDropRow < 0 && !dockController.insideDragRegion(p));
-            if (root.shortcutOutside || root.trashDropRow >= 0 || (root.draggedModuleEntry ? !root.draggedModuleEntry.reorderable : dockOptions.taskSort)) {
+            root.internalGroupCandidate = root.shortcutOutside || root.trashDropRow >= 0 ? null : root.internalStackAt(p);
+            if (root.shortcutOutside || root.groupCandidate || root.trashDropRow >= 0 || (root.draggedModuleEntry ? !root.draggedModuleEntry.reorderable : dockOptions.taskSort)) {
                 root.dragDestination = root.dragIndex;
                 return;
             }
 
+            if (!root.draggedModuleEntry) {
+                if (!externalDrop.pinZoneContains(p)) {
+                    root.dragDestination = root.dragIndex;
+                    return;
+                }
+                const axis = axisFrame.mapFromItem(root, p).x;
+                let preceding = root.dragIndex;
+                for (let i = 0; i < repeater.count; ++i) {
+                    const slot = repeater.slotAt(i);
+                    if (!slot?.pinned || slot.entry || !slot.visible) continue;
+                    if (axis < root.pinCenter(slot)) {
+                        root.dragDestination = i <= root.dragIndex ? i : preceding;
+                        return;
+                    }
+                    preceding = i;
+                }
+                root.dragDestination = preceding;
+                return;
+            }
             // Hit-test layout positions, independent of animated translations.
             let nearest = root.dragIndex, distance = Infinity;
             for (let i = 0; i < repeater.count; ++i) {
                 const slot = repeater.slotAt(i);
-                if (!slot || (root.draggedModuleEntry
-                    ? slot.entry?.moduleId !== root.draggedModuleEntry.moduleId || !slot.entry?.reorderable
-                    : !slot.pinned)) continue;
+                if (!slot?.entry?.reorderable || slot.entry.moduleId !== root.draggedModuleEntry.moduleId) continue;
                 const pane = slot.scrollPane;
                 if (pane?.overflow && i !== root.dragIndex &&
                     (slot.x + slot.size <= pane.contentX || slot.x >= pane.contentX + pane.width)) continue;
@@ -1146,6 +1260,8 @@ Item {
     }
     function showContextMenu(row, position) {
         previewPanel.dismiss();
+        const slot = repeater.slotAt(row);
+        if (slot?.stack) { openStack(slot); return; }
         contextMenu.showAt(position, dockOptions.demo ? null : taskSource.item, root.nativeRow(row),
                            row >= 0 && root.nativeRow(row) >= 0 ? repeater.slotAt(row)?.menuStatus : null,
                            root.taskRows?.settingsForRow(row) || {}, row >= 0 ? repeater.slotAt(row)?.entry : null);
@@ -1163,7 +1279,10 @@ Item {
         tasksSource: taskSource.item
         resolver: launcherResolver
         target: dropTarget
-        hitTest: point => root.nativeRow(root.taskAt(point, false))
+        hitTest: point => {
+            const row = root.taskAt(point,false);
+            return repeater.slotAt(row)?.stack ? -1 : root.nativeRow(row);
+        }
         directoryReceiver: typeof dockModules === "undefined" ? null : dockModules
         readonly property bool hasTrash: typeof dockModules !== "undefined" && dockModules.entries.some(entry => entry.moduleId === "org.sarbalabs.trash")
         hasLocalMoveTarget: typeof dockModules !== "undefined" && dockModules.entries.some(entry => entry.localFileMove)
@@ -1201,9 +1320,17 @@ Item {
             }
             return axis >= start && axis <= end;
         }
+        readonly property string singleLauncher: kind === "applications" && launchers.length === 1 ? launchers[0] : ""
+        readonly property string sourcePin: singleLauncher ? stacks.pin(singleLauncher) : ""
+        readonly property bool alreadyGrouped: !!sourcePin && stacks.stacks.some(s => s.members.includes(sourcePin))
+        stackAt: point => singleLauncher && !alreadyGrouped && pinZoneContains(point)
+            ? root.centeredPin(point, sourcePin || singleLauncher) : null
+        dropOnStack: (source, slot) => root.groupReady && root.groupCandidate === slot
+            && stacks.combine(source, slot.launchKey, slot.stack?.id, true)
         insertionAt: (point, payloadKind) => {
             const folders = payloadKind === "directories";
-            if (!folders && (dockOptions.taskSort || !addingLauncher)) return null;
+            if (!folders && (dockOptions.taskSort || (payloadKind !== "stackMember" && !addingLauncher) || !pinZoneContains(point))) return null;
+            if (payloadKind === "stackMember" && root.centeredPin(point)) return null;
             let last = null, firstTrailing = repeater.count;
             const pinOrder = root.blocks.indexOf("#pinned");
             for (let row = 0; row < repeater.count; ++row) {
@@ -1218,12 +1345,21 @@ Item {
                     continue;
                 }
                 last = slot;
-                if (slot.mapFromItem(root, point.x, point.y).x < slot.size / 2)
+                if (folders ? slot.mapFromItem(root, point).x < slot.size / 2 : axisFrame.mapFromItem(root, point).x < root.pinCenter(slot))
                     return {row: row, before: folders ? slot.entry.id : slot.launchKey, moduleId: slot.entry?.moduleId};
             }
             if (folders && !last) return null; // Empty or automatically sorted provider.
             return {row: last ? last.index + 1 : firstTrailing, before: "", moduleId: last?.entry?.moduleId};
         }
+        function updateStackHover() {
+            const slot = located && kind === "documents" ? repeater.slotAt(root.taskAt(dragPoint,false)) : null;
+            const next = slot?.stack ? slot : null;
+            if (next === documentStackDwell.targetSlot) return;
+            documentStackDwell.targetSlot = next;
+            if (next) documentStackDwell.restart(); else documentStackDwell.stop();
+        }
+        onLocatedChanged: updateStackHover()
+        onDragPointChanged: updateStackHover()
         onGroupHovered: row => {
             const slot = root.nativeSlot(row);
             if (slot) previewPanel.showForDrag(slot.previewOwner);
@@ -1239,6 +1375,14 @@ Item {
         }
         onDropped: previewPanel.endDrag()
         onOpenedFiles: row => root.rememberLaunch(root.nativeSlot(row))
+    }
+    Timer {
+        id: documentStackDwell
+        property var targetSlot: null
+        interval: 450
+        onTriggered: if (targetSlot?.stack && externalDrop.located && externalDrop.kind === "documents"
+                         && !(modulePopup.item?.visible && modulePopup.item.currentEntry?.id === targetSlot.stack.id))
+            root.openStack(targetSlot, true)
     }
     ModuleSettingsHost { id: moduleSettingsWindow; profile: dockSettings }
     ContextMenu {

@@ -19,6 +19,8 @@ public:
     ~TaskRows() override;
     QAbstractItemModel *taskModel() const { return m_tasks; }
     void setTaskModel(QAbstractItemModel *model);
+    void setStacks(const QVariantList &stacks);
+    Q_INVOKABLE int launcherRow(const QUrl &url) const;
     void setLayout(const QVariantMap &zones);
     Q_INVOKABLE int nativeRow(int row) const;
     Q_INVOKABLE QVariantMap settingsForRow(int row) const;
@@ -57,6 +59,12 @@ private:
     QVariantList m_desktops;
     QVariantMap m_activities;
     quint64 m_serial = 0;
+    QString launcherKey(const QModelIndex &source) const;
+    QVariantList m_stacks;
+    QHash<QString, QVariantMap> m_stackByLauncher;
+    QHash<QPersistentModelIndex, QVariantMap> m_stackLeaders;
+    QSet<QPersistentModelIndex> m_stackHidden;
+    void refreshStacks();
     bool m_hasPins = false;
     bool m_pending = false;
 };

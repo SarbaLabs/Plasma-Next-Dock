@@ -22,9 +22,10 @@ DockController::~DockController()
     clearShortcutCursor();
 }
 
-bool DockController::insideDragRegion(QPointF position) const
+bool DockController::insideDragRegion(QPointF position, bool includeCurrent) const
 {
-    return m_dragRegion.contains(QPoint(qFloor(position.x()), qFloor(position.y())));
+    const QPoint pixel(qFloor(position.x()), qFloor(position.y()));
+    return m_dragRegion.contains(pixel) || (includeCurrent && m_lastInput.contains(pixel));
 }
 
 // An internal pointer grab keeps its cursor over other Wayland clients without
@@ -286,6 +287,14 @@ bool DockController::filterPopupEvent(QObject *watched, QEvent *event)
         }
         return false;
     }
+    // The grabbed popup and its dock can move when a gap opens. Follow the
+    // event in screen coordinates even when Qt forwards it to the other window.
+    if (m_stackMemberGrab) {
+        const bool released = event->type() == QEvent::MouseButtonRelease && mouse->button() == Qt::LeftButton;
+        if (released || (event->type() == QEvent::MouseMove && mouse->buttons().testFlag(Qt::LeftButton)))
+            Q_EMIT stackMemberPointer(mouse->globalPosition(), released);
+        return false;
+    }
     if (watched != m_modulePopup || !m_pointerWindow) return false;
     const auto global = mouse->globalPosition().toPoint();
     // Qt offers the active popup a copy of dock mouse events even when Wayland
@@ -305,7 +314,7 @@ void DockController::beginPopupResize(QQuickItem *grip, QPointF press)
     m_resizingPopup = true;
 }
 
-void DockController::updatePopupSurface(QQuickItem *item, const QList<qreal> &corners, bool vertical, qreal border, bool blur)
+void DockController::updatePopupSurface(QQuickItem *item, const QList<qreal> &corners, bool vertical, qreal border, bool blur, const QVariantList &fanEntries, QRectF corridor)
 {
     if (!item || !item->window() || item->size().isEmpty()) return;
     auto *window = item->window();
@@ -328,7 +337,30 @@ void DockController::updatePopupSurface(QQuickItem *item, const QList<qreal> &co
         stroke.setJoinStyle(Qt::RoundJoin);
         input |= QRegion(stroke.createStroke(fill).toFillPolygon().toPolygon(), Qt::WindingFill);
     }
-    if (keyboardMenu && m_pointerWindow) {
+    QPainterPath blurShape = fill;
+    if (!fanEntries.isEmpty()) {
+        // KWin expects window coordinates. Keep the icon interactive but apply
+        // backdrop blur only to the rotated, rounded surface behind the text.
+        blurShape = {};
+        input = {};
+        for (const auto &entry : fanEntries) {
+            const auto parts = entry.toMap();
+            for (const auto &key : {QStringLiteral("label"), QStringLiteral("icon")}) {
+                auto *part = qobject_cast<QQuickItem *>(parts.value(key).value<QObject *>());
+                if (!part || part->window() != window) continue;
+                QPainterPath local;
+                const bool label = key == QStringLiteral("label");
+                if (label) local.addRoundedRect(part->boundingRect(), 4, 4);
+                else local.addRect(part->boundingRect());
+                const auto scene = part->itemTransform(window->contentItem(), nullptr).map(local);
+                input |= QRegion(scene.toFillPolygon().toPolygon());
+                if (label) blurShape.addPath(scene);
+            }
+        }
+    }
+    if (window->property("dockDocumentDrag").toBool() && !corridor.isEmpty())
+        input |= item->mapRectToScene(corridor).toAlignedRect();
+    if (keyboardMenu && !window->property("dockDocumentDrag").toBool() && m_pointerWindow) {
         // Outside clicks dismiss the menu; dock icons remain directly reachable.
         const QPoint offset = window->mapFromGlobal(m_pointerWindow->mapToGlobal(QPoint()));
         input |= QRegion(QRect(QPoint(), window->size())) - m_lastInput.translated(offset);
@@ -337,5 +369,5 @@ void DockController::updatePopupSurface(QQuickItem *item, const QList<qreal> &co
     auto *effects = window->findChild<BackgroundEffects *>(QString(), Qt::FindDirectChildrenOnly);
     if (!effects) effects = new BackgroundEffects(window, window);
     effects->configure({{"systemBlur", blur}});
-    effects->setGeometry(fill);
+    effects->setGeometry(blurShape);
 }
