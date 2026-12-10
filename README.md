@@ -12,6 +12,18 @@ Plasma Next Dock is a standalone, customizable dock for launching applications a
 - **Choose how windows meet the dock.** Reserve space for it, hide it automatically, or let it move out of the way when a window overlaps it.
 - **Work with files and windows.** Drag a document onto an application to open it. Hover over a group of windows while dragging to choose the window where you want to drop it.
 
+## Browse folders and group your launchers
+
+Click a pinned folder to browse it as a **Fan**, **Grid** or **List**. Each folder can have its own view. Choose **Automatic** to use a fan for a short folder and a grid when the contents outgrow it. The last item opens the whole folder in Dolphin.
+
+![The Field notes shortcut opens a fan of files and folders with an Open in Dolphin action at the tip](docs/images/folder-fan.png)
+
+To make an **application stack**, hold a launcher over the center of another pinned application for one second, then release. Click the mosaic to open the group. You can name it, reorder its applications, or drag a document onto a member to open it there.
+
+![The Workbench stack opened from its mosaic on the dock, showing Dolphin, Kate, Konsole and System Settings](docs/images/application-stack.png)
+
+The [illustrated dock guide](docs/using-the-dock.md#preview-a-folder) also shows the Grid and List views and how to drag a shortcut out to unpin it.
+
 ## Customize the dock
 
 **A dock that meets the screen edge.** In **Position and visibility**, set the gap from the bottom edge to 0 px. In **Appearance → Corners and border**, unlink the four corners. This example uses 16 px for the upper corners and −15 px for the lower ones. The lower corners curve outward where the dock meets the screen.
@@ -54,7 +66,7 @@ cd Plasma-Next-Dock
 ./install.sh
 ```
 
-If you prefer an archive, download it, extract it and run `./install.sh` in the extracted directory. [Download the source archive](https://github.com/SarbaLabs/Plasma-Next-Dock/archive/refs/heads/main.tar.gz)
+If you prefer an archive, download it, extract it and run `./install.sh` in the extracted directory. [Download the latest release under Assets → Source code](https://github.com/SarbaLabs/Plasma-Next-Dock/releases/latest)
 
 If dependencies are missing, the installer stops and prints the command for your distribution. Run that command, then run `./install.sh` again. The script builds the dock, runs its tests and installs it under `~/.local`.
 
