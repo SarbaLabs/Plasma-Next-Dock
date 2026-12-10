@@ -175,6 +175,31 @@ private Q_SLOTS:
         QVERIFY(!mask.contains(row.mapToScene({50, 28}).toPoint()));
     }
 
+    void stackMemberTracksPopupAndDockInScreenCoordinates() {
+        QQuickWindow dock, popup;
+        DockController controller(&dock);
+        QQuickItem dockItem(dock.contentItem());
+        controller.setPointerTarget(&dockItem);
+        popup.setFlags(Qt::Popup);
+        QQuickItem surface(popup.contentItem());
+        surface.setSize({100, 100});
+        controller.updatePopupSurface(&surface, {4, 4, 4, 4}, false, 0, false);
+        QSignalSpy events(&controller, &DockController::stackMemberPointer);
+        controller.setStackMemberGrab(true);
+        QMouseEvent move(QEvent::MouseMove, {2, 3}, {300, 410}, Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(&popup, &move);
+        QMouseEvent release(QEvent::MouseButtonRelease, {5, 9}, {310, 460}, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(&dock, &release);
+        QCOMPARE(events.size(), 2);
+        QCOMPARE(events[0][0].toPointF(), QPointF(300, 410));
+        QCOMPARE(events[0][1].toBool(), false);
+        QCOMPARE(events[1][0].toPointF(), QPointF(310, 460));
+        QCOMPARE(events[1][1].toBool(), true);
+        controller.setStackMemberGrab(false);
+        QCoreApplication::sendEvent(&popup, &move);
+        QCOMPARE(events.size(), 2);
+    }
+
     void popupResizeTracksTheReleaseOutsideItsWindow() {
         QQuickWindow dock;
         DockController controller(&dock);

@@ -40,14 +40,27 @@ QtObject {
         if (!find(id)) return false;
         return settings.apply({launcherStacks: stacks.map(s => s.id === id ? Object.assign({},s,values) : s)});
     }
-    function extract(id, member, before) {
+    function extract(id, member, before, unpin = false) {
         const group = find(id);
         if (!group?.members.includes(member)) return false;
         const members = group.members.filter(m => m !== member);
-        const groups = stacks.map(s => s.id === id ? Object.assign({},s,{members}) : s);
-        const pins = settings.values.launchers.filter(p => p !== member);
-        const index = pins.indexOf(pin(before));
-        pins.splice(index < 0 ? pins.length : index, 0, member);
+        const anchor = group.anchor || group.members[0];
+        const nextAnchor = anchor === member ? members[0] : anchor;
+        const groups = stacks.map(s => s.id === id ? Object.assign({}, s, {members, anchor: nextAnchor}) : s);
+        const target = before ? pin(before) : "";
+        let pins = settings.values.launchers.slice();
+        // Keep the surviving group at its original slot, even when its
+        // anchor is the member being dragged and its other pins are far away.
+        if (anchor === member && nextAnchor) {
+            pins = pins.filter(p => p !== nextAnchor);
+            pins[pins.indexOf(member)] = nextAnchor;
+        } else {
+            pins = pins.filter(p => p !== member);
+        }
+        if (!unpin) {
+            const index = pins.indexOf(target === member ? nextAnchor : target);
+            pins.splice(index < 0 ? pins.length : index, 0, member);
+        }
         return settings.apply({launcherStacks: groups, launchers: pins});
     }
     function activate(member) {

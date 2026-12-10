@@ -22,9 +22,10 @@ DockController::~DockController()
     clearShortcutCursor();
 }
 
-bool DockController::insideDragRegion(QPointF position) const
+bool DockController::insideDragRegion(QPointF position, bool includeCurrent) const
 {
-    return m_dragRegion.contains(QPoint(qFloor(position.x()), qFloor(position.y())));
+    const QPoint pixel(qFloor(position.x()), qFloor(position.y()));
+    return m_dragRegion.contains(pixel) || (includeCurrent && m_lastInput.contains(pixel));
 }
 
 // An internal pointer grab keeps its cursor over other Wayland clients without
@@ -284,6 +285,14 @@ bool DockController::filterPopupEvent(QObject *watched, QEvent *event)
             Q_EMIT popupResizeMoved(mouse->globalPosition() - m_resizePress);
             Q_EMIT popupResizeFinished(true);
         }
+        return false;
+    }
+    // The grabbed popup and its dock can move when a gap opens. Follow the
+    // event in screen coordinates even when Qt forwards it to the other window.
+    if (m_stackMemberGrab) {
+        const bool released = event->type() == QEvent::MouseButtonRelease && mouse->button() == Qt::LeftButton;
+        if (released || (event->type() == QEvent::MouseMove && mouse->buttons().testFlag(Qt::LeftButton)))
+            Q_EMIT stackMemberPointer(mouse->globalPosition(), released);
         return false;
     }
     if (watched != m_modulePopup || !m_pointerWindow) return false;

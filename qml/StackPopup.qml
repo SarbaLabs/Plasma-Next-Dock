@@ -45,7 +45,8 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         interactive: !internal.active
-        model: panel.members
+        model: panel.moving && panel.destination !== "panel"
+            ? panel.members.filter(member => member !== panel.moving) : panel.members
         Controls.ScrollBar.vertical: Controls.ScrollBar {}
         delegate: Controls.ItemDelegate {
             required property int index
@@ -53,6 +54,7 @@ Item {
             readonly property var details: launcherResolver.describe(modelData)
             width: grid.cellWidth
             height: grid.cellHeight
+            opacity: modelData === panel.moving ? 0.35 : 1
             hoverEnabled: true
             highlighted: panel.overIndex === index || (internal.active && panel.moveIndex === index)
             Accessible.name: details.name
@@ -84,38 +86,97 @@ Item {
         const local = grid.mapFromItem(panel,p);
         return grid.contains(local) ? grid.indexAt(local.x+grid.contentX,local.y+grid.contentY) : -1;
     }
+    property string destination: "panel"
+    property bool unpinArmed: false
+    property var movingIcon
+    Timer {
+        id: unpinDelay
+        interval: 1000
+        running: !!panel.moving && panel.destination === "outside"
+        onTriggered: {
+            panel.unpinArmed = true;
+            dockController.showShortcutCursor(panel.movingIcon, i18n("Unpin"));
+        }
+    }
+    property point lastGlobal
+    function trackMember(globalPoint) {
+        if (!moving || (lastGlobal.x === globalPoint.x && lastGlobal.y === globalPoint.y)) return;
+        lastGlobal = globalPoint;
+        pointer = mapFromGlobal(globalPoint);
+        const host = popupHost.host;
+        destination = host.stackMemberDestination(host.mapFromGlobal(globalPoint), popupHost.containsPanelPoint(panel, pointer));
+        if (unpinArmed && destination !== "outside") {
+            unpinArmed = false;
+            dockController.showShortcutCursor(movingIcon, "");
+        }
+        moveIndex = destination === "panel" ? indexAtPoint(pointer) : -1;
+    }
+    function clearMemberDrag() {
+        if (!moving) return;
+        moving = "";
+        moveIndex = -1;
+        destination = "panel";
+        unpinArmed = false;
+        dockController.setStackMemberGrab(false);
+        dockController.clearShortcutCursor();
+        popupHost?.host?.clearStackInsertion();
+    }
+    Component.onDestruction: clearMemberDrag()
+    function releaseMember() {
+        if (destination === "outside" && unpinArmed) return store.extract(stackId, moving, "", true);
+        if (destination === "pins") return popupHost.host.extractStackMember(stackId, moving);
+        if (destination === "panel" && moveIndex >= 0) {
+            const list = members.slice();
+            const from = list.indexOf(moving);
+            if (from >= 0 && from !== moveIndex) {
+                list.splice(from, 1);
+                list.splice(moveIndex, 0, moving);
+                store.change(stackId, {members: list});
+            }
+        }
+        return false;
+    }
+    Connections {
+        target: dockController
+        function onStackMemberPointer(global, released) {
+            if (!panel.moving) return;
+            panel.trackMember(global);
+            if (released) panel.finishMember();
+        }
+    }
+    function finishMember() {
+        const close = releaseMember();
+        clearMemberDrag();
+        if (close) Qt.callLater(dismiss);
+    }
     DragHandler {
         id: internal
         target: null
         acceptedButtons: Qt.LeftButton
         grabPermissions: PointerHandler.CanTakeOverFromAnything
         onActiveChanged: if (active) {
-            const p = panel.mapFromItem(null,centroid.scenePressPosition);
+            const p = panel.mapFromItem(null, centroid.scenePressPosition);
             panel.moving = panel.members[panel.indexAtPoint(p)] || "";
-            dockController.captureDragRegion();
-        }
-        onActiveTranslationChanged: if (active) {
-            panel.pointer = panel.mapFromItem(null,centroid.scenePosition);
-            panel.moveIndex = panel.indexAtPoint(panel.pointer);
-        }
-        onGrabChanged: (transition, point) => {
-            if (transition !== PointerDevice.UngrabExclusive && transition !== PointerDevice.CancelGrabExclusive) return;
-            const member = panel.moving;
-            panel.moving = ""; panel.moveIndex = -1;
-            if (!member || transition === PointerDevice.CancelGrabExclusive) return;
-            const p = panel.mapFromItem(null,point.scenePosition);
-            const dest = panel.indexAtPoint(p);
-            if (dest >= 0) {
-                const list = panel.members.slice();
-                const from = list.indexOf(member);
-                if (from >= 0 && from !== dest) {
-                    list.splice(from,1);
-                    list.splice(dest,0,member);
-                    panel.store.change(panel.stackId,{members:list});
-                }
-            } else if (panel.popupHost.host.extractStackMember(panel.stackId,member,panel.mapToItem(panel.popupHost.host,p))) {
-                panel.dismiss();
+            if (panel.moving) {
+                panel.movingIcon = launcherResolver.describe(panel.moving).icon;
+                dockController.captureDragRegion();
+                dockController.showShortcutCursor(panel.movingIcon, "");
+                dockController.setStackMemberGrab(true);
+                panel.lastGlobal = Qt.point(NaN, NaN);
+                panel.trackMember(panel.mapToGlobal(panel.mapFromItem(null, centroid.scenePosition)));
             }
+        }
+        // Native mouse moves may cross from the popup to the dock window.
+        // Touch and stylus updates keep using their original Quick grab.
+        onCentroidChanged: if (active && centroid.device && centroid.device.type !== PointerDevice.Mouse
+                               && centroid.device.type !== PointerDevice.TouchPad)
+            panel.trackMember(panel.mapToGlobal(panel.mapFromItem(null, centroid.scenePosition)))
+        onGrabChanged: (transition, point) => {
+            if (!panel.moving) return;
+            if (transition === PointerDevice.CancelGrabExclusive) panel.clearMemberDrag();
+            if (transition !== PointerDevice.UngrabExclusive) return;
+            panel.trackMember(point.globalPosition);
+            panel.finishMember();
         }
     }
     DropArea {

@@ -1881,3 +1881,5 @@ test application received the exact source path. These checks used no
 personal shortcuts or files.
 
 A live KWin Wayland test dragged Konsole from the dock menu onto a Dolphin pin to create a group, then added Kate from the menu to the same group. Dropping Firefox in the adjacent gap inserted a separate pin at that position. Dragging that pin onto System Settings created a second group. The test used a temporary profile.
+
+On a live vertical CachyOS dock, dragging a stack member displayed its icon on the pointer and closed its place in the grid. Holding Konsole between Firefox and System Settings opened a visible gap before release and saved Konsole at that exact position. Holding Kate outside for one second showed the Unpin badge. Returning to the group canceled removal; repeating the gesture and releasing outside removed only Kate and left Dolphin pinned.

@@ -50,6 +50,10 @@ DropArea {
         if (!afterScroll && located && point.x === dragPoint.x && point.y === dragPoint.y) return;
         dragPoint = point;
         located = true;
+        if (kind === "stackMember") {
+            preview = insertionAt(point, kind);
+            return;
+        }
         if (kind === "applications" || kind === "directories") {
             const canPin = kind === "applications" && (!runningTask || pinZoneContains(point)) && !moduleEntryAt?.(point)?.localFileMove;
             stackTarget = canPin && launchers.length === 1 ? stackAt?.(point) ?? null : null;

@@ -151,8 +151,7 @@ Item {
         if (!position) return NaN;
         return position.group.x + position.offset - (slot.scrollPane?.contentX ?? 0) + slot.size / 2;
     }
-    function groupAt(p, source, exclude = -1) {
-        if (!source) return null;
+    function centeredPin(p, source = "", exclude = -1) {
         const axis = axisFrame.mapFromItem(root, p).x;
         for (let i = 0; i < repeater.count; ++i) {
             const slot = repeater.slotAt(i);
@@ -167,7 +166,7 @@ Item {
     }
     function internalStackAt(p) {
         return shortcutDrag && !draggedModuleEntry && dockController.insideDragRegion(p)
-            ? groupAt(p, draggedLauncher, dragIndex) : null;
+            ? centeredPin(p, draggedLauncher, dragIndex) : null;
     }
     function openStack(slot, forDrop = false) {
         if (!slot?.stack) return;
@@ -175,14 +174,23 @@ Item {
         if (forDrop) modulePopup.item.keyboardSurface = dockHost.keyboardMenuSurface(true);
         modulePopup.item.showEntry({id: slot.stack.id, moduleId: "#pinned"}, slot.iconItem, Qt.resolvedUrl("StackPopup.qml"));
     }
-    function extractStackMember(id, member, p) {
-        if (!dockController.insideDragRegion(p) || !externalDrop.pinZoneContains(p)) return false;
-        let before = "";
-        for (let i = 0; i < repeater.count; ++i) {
-            const slot = repeater.slotAt(i);
-            if (slot?.pinned && slot.mapFromItem(root,p).x < slot.size/2) { before = slot.launchKey; break; }
+    function clearStackInsertion() {
+        if (externalDrop.kind === "stackMember") externalDrop.clear();
+    }
+    function stackMemberDestination(point, inPanel) {
+        if (inPanel || !dockController.insideDragRegion(point, true)) {
+            clearStackInsertion();
+            return inPanel ? "panel" : "outside";
         }
-        return stacks.extract(id,member,before);
+        // A member is already pinned. Reuse the positional preview and edge
+        // scrolling without starting a file drag or offering it to Trash.
+        externalDrop.kind = "stackMember";
+        externalDrop.locate(point);
+        return externalDrop.pinZoneContains(point) ? "pins" : "dock";
+    }
+    function extractStackMember(id, member) {
+        if (externalDrop.kind !== "stackMember" || (!dockOptions.taskSort && !externalDrop.preview)) return false;
+        return stacks.extract(id, member, externalDrop.preview?.before || "");
     }
     property int dragDestination: -1
     property int trashDropRow: -1
@@ -685,7 +693,7 @@ Item {
         rotation: root.vertical ? 90 : 0
         readonly property var layout: measure(false)
         readonly property var restingLayout: measure(true)
-        readonly property var pinHitLayout: root.insertionRow >= 0 && externalDrop.kind === "applications" ? measure(false, false) : layout
+        readonly property var pinHitLayout: root.insertionRow >= 0 && externalDrop.kind !== "directories" ? measure(false, false) : layout
         function measure(resting, includeGap = true) {
             // Re-read slot identities after inserts, removals and same-count replacements.
             const revision = root.modelRevision;
@@ -1316,12 +1324,13 @@ Item {
         readonly property string sourcePin: singleLauncher ? stacks.pin(singleLauncher) : ""
         readonly property bool alreadyGrouped: !!sourcePin && stacks.stacks.some(s => s.members.includes(sourcePin))
         stackAt: point => singleLauncher && !alreadyGrouped && pinZoneContains(point)
-            ? root.groupAt(point, sourcePin || singleLauncher) : null
+            ? root.centeredPin(point, sourcePin || singleLauncher) : null
         dropOnStack: (source, slot) => root.groupReady && root.groupCandidate === slot
             && stacks.combine(source, slot.launchKey, slot.stack?.id, true)
         insertionAt: (point, payloadKind) => {
             const folders = payloadKind === "directories";
-            if (!folders && (dockOptions.taskSort || !addingLauncher || !pinZoneContains(point))) return null;
+            if (!folders && (dockOptions.taskSort || (payloadKind !== "stackMember" && !addingLauncher) || !pinZoneContains(point))) return null;
+            if (payloadKind === "stackMember" && root.centeredPin(point)) return null;
             let last = null, firstTrailing = repeater.count;
             const pinOrder = root.blocks.indexOf("#pinned");
             for (let row = 0; row < repeater.count; ++row) {

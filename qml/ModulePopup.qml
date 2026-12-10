@@ -101,6 +101,7 @@ Controls.Popup {
             shadowTint: surface.shadowTint
         }
     }
+    function containsPanelPoint(item, point) { return surface.contains(item.mapToItem(surface, point)); }
     function refreshSurface() {
         if (!opened) return;
         const entries = shaped ? content.fanSurfaces() : [];
