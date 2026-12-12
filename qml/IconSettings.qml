@@ -105,7 +105,12 @@ Controls.ScrollView {
             Controls.SpinBox { objectName: "bounceHeightControl"; Kirigami.FormData.label: i18n("Bounce height (px, 0 = automatic):"); enabled: page.behavior.values.bounceEnabled === true; from: 0; to: 64; value: page.behavior.values.bounceHeight || 0; editable: true; onValueModified: page.behavior.change("bounceHeight", value) }
             Controls.SpinBox { objectName: "bounceSpeedControl"; Kirigami.FormData.label: i18n("Bounce speed (%):"); enabled: page.behavior.values.bounceEnabled === true; from: 50; to: 200; stepSize: 10; value: page.behavior.values.bounceSpeed || 100; editable: true; onValueModified: page.behavior.change("bounceSpeed", value) }
             Controls.SpinBox { objectName: "bounceCountControl"; Kirigami.FormData.label: i18n("Launch and test repetitions:"); enabled: page.behavior.values.bounceEnabled === true; from: 1; to: 5; value: page.behavior.values.bounceCount || 3; editable: true; onValueModified: page.behavior.change("bounceCount", value) }
-            Controls.Label { Layout.fillWidth: true; Layout.preferredWidth: Kirigami.Units.gridUnit * 22; wrapMode: Text.WordWrap; text: i18n("Attention repeats until cleared. Bounce pauses while the dock is hidden, during dragging or while previews are open. Use the application's context menu to test it.") }
+            Controls.Label {
+                Layout.fillWidth: !mainForm.wideMode
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 22
+                wrapMode: Text.WordWrap
+                text: i18n("Attention repeats until cleared. Bounce pauses while the dock is hidden, during dragging or while previews are open. Use the application's context menu to test it.")
+            }
             Kirigami.Separator { Kirigami.FormData.isSection: true; Kirigami.FormData.label: i18n("Magnification animation") }
             RowLayout {
                 Kirigami.FormData.label: i18n("Hover animation speed:")

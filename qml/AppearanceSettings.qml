@@ -211,7 +211,12 @@ Controls.ScrollView {
                     onToggled: corners.sync(topLeft.value)
                 }
             }
-            Controls.Label { Layout.fillWidth: true; Layout.preferredWidth: Kirigami.Units.gridUnit * 22; wrapMode: Text.WordWrap; text: i18n("Negative corner radii curve outward along the dock.") }
+            Controls.Label {
+                Layout.fillWidth: !mainForm.wideMode
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 22
+                wrapMode: Text.WordWrap
+                text: i18n("Negative corner radii curve outward along the dock.")
+            }
             Controls.SpinBox {
                 id: borderWidth; objectName: "borderWidthControl"; Kirigami.FormData.label: i18n("Border thickness (px):")
                 from: 0; to: 12; editable: true
