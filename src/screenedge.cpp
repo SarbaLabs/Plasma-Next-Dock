@@ -6,7 +6,25 @@
 #include <KWindowEffects>
 #include <QPlatformSurfaceEvent>
 #include <QWaylandClientExtension>
+#ifdef PND_HAVE_KWAYLAND
+#include <KWayland/Client/surface.h>
+#else
 #include <qpa/qplatformwindow_p.h>
+#endif
+
+// Qt Wayland may recreate a wl_surface. Resolve it for each new edge object
+// and never retain the borrowed surface across a hide or platform teardown.
+static wl_surface *windowSurface(QWindow *window)
+{
+#ifdef PND_HAVE_KWAYLAND
+    auto *surface = KWayland::Client::Surface::fromWindow(window);
+    return surface ? static_cast<wl_surface *>(*surface) : nullptr;
+#else
+    // Some Plasma installations ship only the KWayland runtime library.
+    auto *native = window->nativeInterface<QNativeInterface::Private::QWaylandWindow>();
+    return native ? native->surface() : nullptr;
+#endif
+}
 
 class EdgeManager : public QWaylandClientExtensionTemplate<EdgeManager>, public QtWayland::kde_screen_edge_manager_v1
 {
@@ -64,8 +82,8 @@ void ScreenEdge::synchronize()
     if (!available()) return;
     if (!d->object) {
         if (!d->window->isExposed()) return;
-        auto *native = d->window->nativeInterface<QNativeInterface::Private::QWaylandWindow>();
-        if (!native || !native->surface()) return;
+        auto *surface = windowSurface(d->window);
+        if (!surface) return;
         uint32_t border = QtWayland::kde_screen_edge_manager_v1::border_bottom;
         switch (d->edge) {
         case DockGeometry::Top: border = QtWayland::kde_screen_edge_manager_v1::border_top; break;
@@ -73,7 +91,7 @@ void ScreenEdge::synchronize()
         case DockGeometry::Right: border = QtWayland::kde_screen_edge_manager_v1::border_right; break;
         case DockGeometry::Bottom: break;
         }
-        d->object = std::make_unique<EdgeObject>(d->manager.get_auto_hide_screen_edge(border, native->surface()));
+        d->object = std::make_unique<EdgeObject>(d->manager.get_auto_hide_screen_edge(border, surface));
         d->armed = false;
         const KWindowEffects::SlideFromLocation directions[] = {KWindowEffects::BottomEdge,
             KWindowEffects::TopEdge, KWindowEffects::LeftEdge, KWindowEffects::RightEdge};

@@ -11,6 +11,7 @@ import "code/TaskBehavior.js" as Behavior
 Item {
     id: root
     readonly property QtObject presentationTasks: dockOptions.demo ? null : taskSource.item?.tasks ?? null
+    // Media previews and the native context menu observe the same players.
     Mpris.Mpris2Model { id: statusPlayers }
     Loader {
         id: audioService
@@ -36,14 +37,12 @@ Item {
     function syncTaskCount() {
         ++modelRevision;
         layoutCount = repeater.count;
-        let leading = 0, trailing = 0, boundaries = 0, widths = 0, replacedGaps = 0;
+        let boundaries = 0, widths = 0, replacedGaps = 0;
         let previousCustomSpace = false;
         const indexes = [];
         for (let row = 0; row < layoutCount; ++row) {
             const slot = repeater.slotAt(row);
             indexes.push(row - boundaries);
-            if (slot?.zone < 0) ++leading;
-            if (slot?.zone > 0) ++trailing;
             if (slot?.separator) {
                 ++boundaries;
                 widths += slot.customSpace || 6;
@@ -52,21 +51,16 @@ Item {
             previousCustomSpace = !!slot?.customSpace;
         }
         hoverIndexes = indexes;
-        leadingCount = leading;
-        trailingCount = trailing;
         separators = boundaries;
         separatorWidths = widths;
         gapsReplacedBySeparators = replacedGaps;
         zoomFrames.publishWave();
     }
-    property int leadingCount: 0
-    property int trailingCount: 0
     readonly property var zones: dockOptions.moduleZones || {left: [], center: ["#pinned"], right: []}
     readonly property var blocks: [...zones.left, ...zones.center, ...zones.right]
     function zoneOf(id) {
         return zones.left.includes(id) ? -1 : zones.right.includes(id) ? 1 : 0;
     }
-    readonly property bool split: extended
     readonly property bool extended: dockOptions.extendDock ?? false
     readonly property real outputLength: vertical ? outputSize.height : outputSize.width
     // Keep one icon accessible when moving a profile to a much smaller output.
@@ -159,7 +153,7 @@ Item {
         for (let i = 0; i < repeater.count; ++i) {
             const slot = repeater.slotAt(i);
             if (i === exclude || !slot?.pinned || !slot.visible || slot.entry || !slot.launchKey
-                    || slot.launchKey === source || !insideSlotZone(slot, p)) continue;
+                    || slot.launchKey === source || !insidePane(slot.scrollPane, p)) continue;
             const lane = slot.inputItem;
             const depth = lane.mapFromItem(root, p).y;
             if (depth >= 0 && depth < lane.height && Math.abs(axis - pinCenter(slot)) < slot.size * 0.36)
@@ -326,19 +320,18 @@ Item {
         vertical: root.vertical
         onDisplayedChanged: root.refreshHover()
     }
-    function insideSlotZone(slot, position) {
-        const pane = slot.scrollPane;
+    function insidePane(pane, position) {
         return !pane?.overflow || pane.contains(pane.mapFromItem(root, position));
     }
     function slotContains(slot, position) {
-        return insideSlotZone(slot, position) && slot.inputItem.contains(slot.inputItem.mapFromItem(root, position));
+        return insidePane(slot.scrollPane, position) && slot.inputItem.contains(slot.inputItem.mapFromItem(root, position));
     }
     function taskAt(position, nearest) {
         let result = -1;
         let distance = Infinity;
         for (let i = 0; i < repeater.count; ++i) {
             const slot = repeater.slotAt(i);
-            if (!slot || slot.separator || !insideSlotZone(slot, position)) continue;
+            if (!slot || slot.separator || !insidePane(slot.scrollPane, position)) continue;
             const p = slot.inputItem.mapFromItem(root, position.x, position.y);
             if (!nearest && p.x >= 0 && p.y >= 0 && p.x < slot.inputItem.width && p.y < slot.inputItem.height) return i;
             const center = slot.iconItem.mapToItem(root, slot.iconItem.width / 2, slot.iconItem.height / 2);
@@ -411,7 +404,7 @@ Item {
         const waveZones = [];
         for (let row = 0; row < repeater.count; ++row) {
             const slot = repeater.slotAt(row);
-            if (slot && !slot.separator) waveZones.push(slot.canMagnify ? (split ? slot.zone : 0) : null);
+            if (slot && !slot.separator) waveZones.push(slot.canMagnify ? (extended ? slot.zone : 0) : null);
         }
         return Adaptive.hoverProfiles(waveZones, blastRadius);
     }
@@ -480,36 +473,46 @@ Item {
     }
     onDodgeBoundsChanged: queueGeometry()
     function updatePointer(position) {
-        const coordinate = vertical ? position.y : position.x;
-        let before = null, after = null;
+        // The layout already holds the widths published together for this
+        // frame. Map the pointer once, then resolve only its two neighbours.
+        const coordinate = axisFrame.mapFromItem(root, position).x;
+        const positions = axisFrame.layout.positions;
+        const pinGroup = pins.group, windowGroup = windows.group;
+        const pinOffset = pins.contentX, windowOffset = windows.contentX;
+        const overPins = insidePane(pins, position), overWindows = insidePane(windows, position);
+        const moving = dragging || externalDrop.located || insertionRow >= 0;
+        let beforeRow = -1, afterRow = -1;
         let fromBefore = Infinity, toAfter = Infinity;
-        for (let i = 0; i < repeater.count; ++i) {
-            const slot = repeater.slotAt(i);
-            if (!slot || slot.separator) continue;
-            if (!insideSlotZone(slot, position)) continue;
-            const pane = slot.scrollPane;
-            if (pane?.overflow) {
-                const start = slot.mapToItem(pane, 0, 0).x;
-                if (start + slot.size <= 0 || start >= pane.width) continue;
-            }
-            const center = slot.mapToItem(root, slot.size / 2, slot.height / 2);
-            const delta = coordinate - (vertical ? center.y : center.x);
-            if (delta >= 0 && delta < fromBefore) { before = slot; fromBefore = delta; }
-            if (delta <= 0 && -delta < toAfter) { after = slot; toAfter = -delta; }
+        for (let i = 0; i < positions.length; ++i) {
+            const item = positions[i];
+            if (!item || item.separator) continue;
+            const group = item.group;
+            if ((group === pinGroup && !overPins) || (group === windowGroup && !overWindows)) continue;
+            const scroll = group === pinGroup ? pinOffset : group === windowGroup ? windowOffset : 0;
+            // Drag translations temporarily move the artwork away from its
+            // layout slot. During that gesture use the live transform.
+            const start = moving ? repeater.slotAt(i)?.mapToItem(axisFrame, 0, 0).x
+                                 : group.x + item.offset - scroll;
+            if (group.width < group.natural && (start + item.width <= group.x || start >= group.x + group.width)) continue;
+            const delta = coordinate - (start + item.width / 2);
+            if (delta >= 0 && delta < fromBefore) { beforeRow = i; fromBefore = delta; }
+            if (delta <= 0 && -delta < toAfter) { afterRow = i; toAfter = -delta; }
         }
+        const before = beforeRow < 0 ? null : repeater.slotAt(beforeRow);
+        const after = afterRow < 0 ? null : repeater.slotAt(afterRow);
         pointerTask = fromBefore <= toAfter ? before : after;
         pointerKey = pointerTask ? pointerTask.launchKey : "";
         // Both sides of a gap use the same two centers. Dividing by the
         // nearest icon's own width made the zoom jump backwards at handoff.
         let index = -10;
-        if (before && after && before !== after && (!split || before.zone === after.zone)) {
+        if (before && after && before !== after && (!extended || before.zone === after.zone)) {
             let t = fromBefore / (fromBefore + toAfter);
             if (before.canMagnify !== after.canMagnify) {
                 // Keep the entire fixed icon at rest. Transfer the wave in
                 // the physical gap between its edge and the magnifying icon.
                 let left = Math.max(0, fromBefore - before.size / 2);
                 let right = Math.max(0, toAfter - after.size / 2);
-                if (!split && left > 0 && right > 0) {
+                if (!extended && left > 0 && right > 0) {
                     // The expanding row can move the fixed icon away from
                     // the pointer. Let its resting edge still release the
                     // wave in that gap without waiting for another event.
@@ -517,9 +520,8 @@ Item {
                     const placement = axisFrame.restingLayout.positions[fixed.index];
                     if (placement) {
                         const start = placement.group.x + placement.offset - (fixed.scrollPane?.contentX ?? 0);
-                        const axis = axisFrame.mapFromItem(root, position).x;
-                        if (fixed === before) left = Math.max(0, Math.min(left, axis - start - base));
-                        else right = Math.max(0, Math.min(right, start - axis));
+                        if (fixed === before) left = Math.max(0, Math.min(left, coordinate - start - base));
+                        else right = Math.max(0, Math.min(right, start - coordinate));
                     }
                 }
                 t = left + right > 0 ? left / (left + right) : Number(before.canMagnify);
@@ -546,47 +548,20 @@ Item {
             axisFrame.mapToItem(root, Qt.rect(z.start, y, z.width, hoverDepth)));
         dockController.setGeometry(Qt.rect(bar.x, bar.y, bar.width, bar.height), 0, band, dockOptions.edge, bar.corners, root.interactionBounds, root.dodgeBounds);
     }
-    // KDE reads the delegate rectangle in surface-local coordinates on Wayland.
-    // Use an unrotated item so vertical docks and clipped ends map correctly.
-    Item { id: minimizeAnchor; visible: false }
-    Timer {
-        id: minimizeUpdates
-        interval: 50
-        onTriggered: {
-            if (!root.Window.window?.visible || !taskSource.item?.publishMinimizeTarget) return;
-            const fullBounds = axisFrame.mapToItem(root, Qt.rect(0, 0, axisFrame.width, axisFrame.height));
-            for (let row = 0; row < repeater.count; ++row) {
-                const slot = repeater.slotAt(row);
-                if (!slot?.windowIds) continue;
-                const pane = slot.scrollPane;
-                const bounds = pane?.overflow ? pane.mapToItem(root, Qt.rect(0, 0, pane.width, pane.height)) : fullBounds;
-                const icon = slot.iconItem;
-                const rect = icon.mapToItem(root, Qt.rect(0, 0, icon.width, icon.height));
-                const x = Math.round(Math.max(bounds.x, Math.min(rect.x, (bounds.x + bounds.width) - 1)));
-                const y = Math.round(Math.max(bounds.y, Math.min(rect.y, (bounds.y + bounds.height) - 1)));
-                const width = Math.max(1, Math.round(Math.min((rect.x + rect.width), (bounds.x + bounds.width))) - x);
-                const height = Math.max(1, Math.round(Math.min((rect.y + rect.height), (bounds.y + bounds.height))) - y);
-                const target = Qt.rect(x, y, width, height);
-                if (slot.lastMinimizeTarget === target && slot.publishedIds === slot.windowIds) continue;
-                minimizeAnchor.x = x; minimizeAnchor.y = y;
-                minimizeAnchor.width = width; minimizeAnchor.height = height;
-                for (const windowRow of slot.stack?.windowRows || [root.nativeRow(row)])
-                    taskSource.item.publishMinimizeTarget(windowRow, target, minimizeAnchor);
-                slot.lastMinimizeTarget = target;
-                slot.publishedIds = slot.windowIds;
-            }
-        }
+    MinimizeTargets {
+        id: minimizeTargets
+        dock: root
+        axis: axisFrame
+        delegates: repeater
+        source: dockOptions.demo ? null : taskSource.item
     }
     Connections {
         target: root.Window.window
         function onVisibleChanged() { root.queueGeometry(); }
     }
-    function queueMinimizeTargets() {
-        if (!dockOptions.demo && !minimizeUpdates.running) minimizeUpdates.start();
-    }
     function queueGeometry() {
         Qt.callLater(syncGeometry);
-        queueMinimizeTargets();
+        minimizeTargets.schedule();
     }
     onWidthChanged: queueGeometry()
     onHeightChanged: queueGeometry()
@@ -723,7 +698,7 @@ Item {
                 items.push({row, block: slot.block, zone: slot.zone, width: size, separator: slot.separator, customSpace: slot.customSpace});
             }
             return Adaptive.arrange(items, width, root.endPadding, taskRow.spacing,
-                taskRow.spacing + 6 * root.fitScale, root.split, root.alignmentFactor);
+                taskRow.spacing + 6 * root.fitScale, root.extended, root.alignmentFactor);
         }
         onLayoutChanged: root.queueGeometry()
         component ApplicationPane: Flickable {
@@ -741,7 +716,7 @@ Item {
             function clampScroll() { contentX = Adaptive.scrollPosition(contentX, 0, contentWidth, width); }
             onContentWidthChanged: Qt.callLater(clampScroll)
             onWidthChanged: Qt.callLater(clampScroll)
-            onContentXChanged: root.queueGeometry()
+            onContentXChanged: minimizeTargets.schedule()
         }
         ApplicationPane { id: pins; objectName: "pinnedViewport"; block: "#pinned" }
         ApplicationPane { id: windows; objectName: "unpinnedViewport"; block: "org.sarbalabs.unpinned" }
@@ -827,7 +802,7 @@ Item {
                             }
                             readonly property bool canMagnify: !separator && moduleOptions?.dockHoverEnabled !== false
                             readonly property real factor: canMagnify && root.hovering && !root.dragging
-                                && (!root.split || slot.zone === root.pointerTask?.zone) ? Adaptive.hoverWeight(root.hoverProfiles, root.pointerIndex, hoverIndex, root.blastRadius) : 0
+                                && (!root.extended || slot.zone === root.pointerTask?.zone) ? Adaptive.hoverWeight(root.hoverProfiles, root.pointerIndex, hoverIndex, root.blastRadius) : 0
                             function restoreZoom() {
                                 // A replacement can arrive at a different row. Reconcile
                                 // its initial size before painting, without a shrink/grow.
@@ -845,7 +820,7 @@ Item {
                             readonly property string windowIds: (stack?.windowIds || model.WinIdList || []).join(",")
                             property string publishedIds: ""
                             property rect lastMinimizeTarget
-                            onWindowIdsChanged: { publishedIds = ""; root.queueGeometry(); }
+                            onWindowIdsChanged: { publishedIds = ""; minimizeTargets.schedule(); }
                             property alias iconItem: icon
                             property alias inputItem: inputLane
                             readonly property var stack: model.launcherStack ?? null
@@ -939,8 +914,8 @@ Item {
                                 taskIndex: slot.nativeIndex
                                 tasksModel: dockOptions.demo ? null : taskSource.item.tasks
                                 audio: audioService.item
-                                players: statusPlayers
-                                nativeEnabled: !dockOptions.demo && !slot.entry
+                                players: dockOptions.showMediaControls !== false ? statusPlayers : null
+                                nativeEnabled: !dockOptions.demo && !slot.entry && !slot.separator && !slot.stack
                                 audioEnabled: dockOptions.showAudioIndicator !== false || dockOptions.showMediaControls !== false || contextMenu.audioTarget === taskStatus
                                 launcherEnabled: dockOptions.showBadges !== false || dockOptions.showProgress !== false
                             }
@@ -991,7 +966,7 @@ Item {
                                     ? root.iconEdge + lift + bounce.offset
                                     : slot.height - height - root.iconEdge - lift - bounce.offset
                                 // Bounce and lift move the minimize target inside the existing input band.
-                                onYChanged: if (slot.windowIds) root.queueMinimizeTargets()
+                                onYChanged: if (slot.windowIds) minimizeTargets.schedule()
                                 rotation: root.vertical ? -90 : 0
                                 opacity: slot.entry?.enabled === false ? 0.45 : (root.dragIndex === slot.index ? 0.65 : 1)
                                 readonly property bool active: dockOptions.iconHoverHighlight !== false && slot.taskHovered
@@ -1325,14 +1300,14 @@ Item {
             const pinOrder = root.blocks.indexOf("#pinned");
             const margin = Math.max(taskRow.spacing / 2, root.base / 4);
             let start = 0, end = axisFrame.width;
-            if (root.split) {
+            if (root.extended) {
                 if (zone < 0) end = viewport.x + margin;
                 else if (zone > 0) start = viewport.x + viewport.width - margin;
                 else { start = viewport.x; end = start + viewport.width; }
             }
             for (let row = 0; row < repeater.count; ++row) {
                 const slot = repeater.slotAt(row);
-                if (!slot || !slot.visible || slot.pinned || (root.split && slot.zone !== zone)) continue;
+                if (!slot || !slot.visible || slot.pinned || (root.extended && slot.zone !== zone)) continue;
                 const pane = slot.scrollPane;
                 const x = pane?.overflow ? pane.x : slot.mapToItem(axisFrame, 0, 0).x;
                 const width = pane?.overflow ? pane.width : slot.width;
@@ -1411,6 +1386,7 @@ Item {
         launcherPopup: modulePopup.item
         onConfigureModuleRequested: (module, appearance) => moduleSettingsWindow.open(module, appearance)
         id: contextMenu
+        players: statusPlayers
         objectName: "dockMenu"
         onOpenedChanged: root.refreshHover()
         onTestBounceRequested: row => {

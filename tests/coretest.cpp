@@ -12,17 +12,19 @@ class WindowModel : public QAbstractListModel
 public:
     enum { Geometry = Qt::UserRole + 1, IsWindow, IsMinimized };
     QRectF rect;
+    mutable int reads = 0;
     bool minimized = false;
     bool window = true;
     int rowCount(const QModelIndex &parent = {}) const override { return parent.isValid() ? 0 : 1; }
     QHash<int, QByteArray> roleNames() const override { return {{Geometry,"Geometry"},{IsWindow,"IsWindow"},{IsMinimized,"IsMinimized"}}; }
     QVariant data(const QModelIndex &, int role) const override {
+        ++reads;
         if (role == Geometry) return rect;
         if (role == IsWindow) return window;
         if (role == IsMinimized) return minimized;
         return {};
     }
-    void changed() { Q_EMIT dataChanged(index(0), index(0)); }
+    void changed(const QList<int> &roles = {}) { Q_EMIT dataChanged(index(0), index(0), roles); }
 };
 class CoreTest : public QObject
 {
@@ -82,6 +84,12 @@ private Q_SLOTS:
         MenuTarget target;
         target.bind(&model, 1);
         QCOMPARE(target.data("display").toString(), QString("Second"));
+        QSignalSpy updates(&target, &MenuTarget::changed);
+        model.item(0)->setText("Another task");
+        QCOMPARE(updates.count(), 0);
+        model.item(1)->setText("Second (new)");
+        QCOMPARE(updates.count(), 1);
+        model.item(1)->setText("Second");
         model.removeRow(0);
         QCOMPARE(target.index().row(), 0);
         QCOMPARE(target.data("display").toString(), QString("Second"));
@@ -323,6 +331,30 @@ private Q_SLOTS:
             }
         }
     }
+    void dodgeSkipsUnrelatedChanges() {
+        DockController dock;
+        WindowModel model;
+        model.rect = QRectF(30, 30, 60, 60);
+        dock.setModel(&model);
+        dock.setGeometry({30, 30, 120, 60}, 8, {});
+        QTRY_VERIFY(dock.overlapping());
+        model.reads = 0;
+        model.changed({Qt::DisplayRole, Qt::DecorationRole});
+        QCoreApplication::processEvents();
+        QCOMPARE(model.reads, 0);
+        model.minimized = true;
+        model.changed({WindowModel::IsMinimized});
+        QTRY_VERIFY(!dock.overlapping());
+        model.minimized = false;
+        model.changed();
+        QTRY_VERIFY(dock.overlapping());
+
+        // A constant capsule does not imply a constant input or dodge region.
+        dock.setGeometry({30, 30, 120, 60}, 8, {}, 0, {}, {}, {150, 30, 20, 20});
+        QTRY_VERIFY(!dock.overlapping());
+        dock.setGeometry({30, 30, 120, 60}, 8, {});
+        QTRY_VERIFY(dock.overlapping());
+    }
     void dodgeUsesVisibleCapsuleAndFailsOpen() {
         DockController dock;
         WindowModel model;
@@ -366,7 +398,7 @@ private Q_SLOTS:
         dock.setSurfacePlacement(output.topLeft(), output);
         for (bool vertical : {false, true}) {
             const QRectF bar = vertical ? QRectF(0, 0, 50, output.height()) : QRectF(0, 0, output.width(), 50);
-            for (int radius : {0, 12, -20}) {
+            for (qreal radius : {0, 12, -20}) {
                 for (bool freeLayout : {false, true}) {
                     dock.setGeometry(bar, 0, {}, vertical ? DockGeometry::Left : DockGeometry::Top,
                                      {radius, radius, radius, radius}, {}, freeLayout ? bar : QRectF());

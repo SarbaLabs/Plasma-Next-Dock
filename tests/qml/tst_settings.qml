@@ -4,6 +4,33 @@ import QtTest
 TestCase {
     name: "SettingsInterface"
     when: windowShown
+    function test_shadowColumn_data() {
+        return [
+            {tag: "capsule", page: 1, fields: ["borderWidth", "dockShadowStrength", "glowRadius"]},
+            {tag: "icons", page: 2, fields: ["iconSize", "iconShadowStrength", "bounceHeight"]}
+        ];
+    }
+    function test_shadowColumn(data) {
+        const component = Qt.createComponent("qrc:/qml/Settings.qml");
+        const window = component.createObject(this);
+        try {
+            window.openSettings();
+            window.width = 1060;
+            findChild(window, "settingsNavigation").currentIndex = data.page;
+            findChild(window, "glowControl").checked = true;
+            const controls = data.fields.map(name => findChild(window, name + "Control"));
+            tryVerify(() => controls.every(field => field.visible && field.width > 0));
+            waitForRendering(window.contentItem);
+            const positions = () => controls.map(field => field.mapToItem(window.contentItem, 0, 0).x);
+            tryVerify(() => Math.max(...positions()) - Math.min(...positions()) <= 1, 1000,
+                      "Column positions: " + positions().join(", "));
+            window.width = 460;
+            tryVerify(() => controls.every(field => {
+                const x = field.mapToItem(window.contentItem, 0, 0).x;
+                return x >= 0 && x + field.width <= window.width;
+            }));
+        } finally { window.destroy(); }
+    }
     function test_folderPreviewCapacity() {
         const component = Qt.createComponent(String(foldersSettingsUrl).replace("Settings.qml","Popup.qml"));
         compare(component.status,Component.Ready,component.errorString());

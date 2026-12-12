@@ -6,6 +6,7 @@
 // Model-index membership follows Fancy Tasks NG. Read only a bounded set of
 // children and refresh on model events, never on pointer or animation frames.
 import QtQuick
+import "code/TaskBehavior.js" as Tasks
 
 QtObject {
     id: root
@@ -48,7 +49,9 @@ QtObject {
         target: root.enabled ? root.tasksModel : null
         ignoreUnknownSignals: true
         function onActiveTaskChanged() { root.schedule(); }
-        function onDataChanged() { root.schedule(); }
+        function onDataChanged(first, last) {
+            if (Tasks.affectsTask(root.tasksModel, root.taskIndex, first, last)) root.schedule();
+        }
         function onRowsInserted() { root.schedule(); }
         function onRowsRemoved() { root.schedule(); }
         function onRowsMoved() { root.schedule(); }

@@ -72,3 +72,11 @@ Folder previews support native file drags in all views. Folder shortcuts offer c
 ## 1.01.12 application stack management
 
 Whole stacks support manual reordering, drag-out unpinning and ungrouping in place. Menu categories can create named stacks from their unpinned applications, including nested categories. [Using application stacks](using-the-dock.md) · [Validation](testing.md#whole-stack-and-category-actions)
+
+## Runtime and code consolidation
+
+The dock loads its settings window on demand, reuses layout positions during
+hover and limits model updates to affected tasks. The screen-edge and session
+adapters prefer public KDE interfaces when available. The existing Plasma 6.3
+paths remain covered. See [architecture](architecture.md#components) and
+[measurements and regression checks](testing.md#runtime-and-code-consolidation).

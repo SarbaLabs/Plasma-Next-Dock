@@ -40,7 +40,7 @@ public:
     void setEdgeAvailable(bool available);
     void setVisibility(DockGeometry::Visibility mode);
     void setSurfacePlacement(QPoint origin, QRect output);
-    Q_INVOKABLE void setGeometry(QRectF capsule, qreal radius, QVariantList icons, int edge = DockGeometry::Bottom, const QList<qreal> &corners = {}, QRectF interactionBounds = {}, QRectF dodgeBounds = {});
+    Q_INVOKABLE void setGeometry(QRectF capsule, qreal radius, const QVariantList &icons, int edge = DockGeometry::Bottom, const QList<qreal> &corners = {}, QRectF interactionBounds = {}, QRectF dodgeBounds = {});
     Q_INVOKABLE QVariantMap capsuleDrawing(QSizeF size, const QList<qreal> &corners, bool vertical, qreal border) const;
     Q_INVOKABLE void setHovered(bool hovered);
     Q_INVOKABLE void setAttention(bool attention);
@@ -58,6 +58,7 @@ private:
     bool filterPopupEvent(QObject *watched, QEvent *event);
     void attachPointerWindow(QQuickWindow *window);
     void updatePointerHover();
+    void updateCollisionRoles();
     bool overlapsVisibleWindow() const;
     void scheduleEvaluation();
     void evaluate();
@@ -74,9 +75,22 @@ private:
     QPointer<QQuickWindow> m_window;
     QPointer<QAbstractItemModel> m_model;
     QList<QMetaObject::Connection> m_connections;
+    int m_geometryRole = -1;
+    int m_windowRole = -1;
+    int m_minimizedRole = -1;
     QTimer m_leaveTimer;
     QPoint m_origin;
     QRectF m_output;
+    struct InputGeometry {
+        QRectF capsule;
+        qreal radius = 0;
+        QVariantList bands;
+        int edge = -1;
+        QList<qreal> corners;
+        QRect bounds;
+        bool operator==(const InputGeometry &) const = default;
+    };
+    InputGeometry m_inputGeometry;
     QPainterPath m_shape;
     QRectF m_dodgeBounds; // Empty selects the centered capsule path.
     DockGeometry::Visibility m_visibility = DockGeometry::DodgeWindows;

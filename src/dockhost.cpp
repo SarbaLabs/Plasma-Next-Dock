@@ -7,7 +7,7 @@
 #include "applicationmenubackend.h"
 #include "menutarget.h"
 #include "windowpreviewmodel.h"
-#include <KLocalizedQmlContext>
+#include "docktranslations.h"
 #include <LayerShellQt/Window>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -54,10 +54,7 @@ DockHost::DockHost(DockSettings *settings, QScreen *screen, bool demo, bool wayl
         connect(m_screenEdge.get(), &ScreenEdge::availabilityChanged, &m_controller, &DockController::setEdgeAvailable);
         connect(&m_controller, &DockController::stateChanged, this, [this] { m_screenEdge->setHidden(m_controller.hideRequested()); });
     }
-    auto *localized = new KLocalizedQmlContext(m_view.engine());
-    localized->setTranslationDomain(QStringLiteral("plasma-next-dock"));
-    m_view.engine()->rootContext()->setContextObject(localized);
-    QQmlEngine::setContextForObject(localized, m_view.engine()->rootContext());
+    installDockTranslations(m_view.engine());
     m_view.rootContext()->setContextProperty("statusSupport", new StatusSupport(this));
     m_view.rootContext()->setContextProperty("applicationMenus", new ApplicationMenuBackend(this));
     m_view.rootContext()->setContextProperty("menuTarget", new MenuTarget(this));
@@ -137,7 +134,7 @@ QQuickItem *DockHost::keyboardMenuSurface(bool documentDrag)
 }
 void DockHost::update(bool settingsOpen)
 {
-    auto options = m_settings->values(); options["demo"] = m_demo;
+    const auto options = m_settings->values();
     // Opening or closing settings changes visibility policy even when all
     // drawing options are identical. Keep the existing QML bindings intact.
     if (options != m_options) {
@@ -148,7 +145,9 @@ void DockHost::update(bool settingsOpen)
             m_modules.configure(options.value("enabledModules").toStringList(), options.value("moduleSettings").toMap());
         }
         m_options = options;
-        m_view.rootContext()->setContextProperty("dockOptions", options);
+        auto viewOptions = options;
+        viewOptions.insert("demo", m_demo);
+        m_view.rootContext()->setContextProperty("dockOptions", viewOptions);
         m_backgroundEffects.configure(options);
     }
     const auto mode = static_cast<DockGeometry::Visibility>(options["visibilityMode"].toInt());

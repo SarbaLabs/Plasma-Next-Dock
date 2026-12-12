@@ -3,6 +3,9 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: plasma-next-dock\n"
+"PO-Revision-Date: 2026-12-13 03:08+1100\n"
+"Last-Translator: Plasma Next Dock contributors\n"
+"Language-Team: French\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -24,14 +27,8 @@ msgstr "Quitter Plasma Next Dock"
 msgid "Configure Plasma Next Dock"
 msgstr "Configurer Plasma Next Dock"
 
-msgid "Appearance and launchers"
-msgstr "Apparence et lanceurs"
-
 msgid "Indicators"
 msgstr "Indicateurs"
-
-msgid "Position and appearance"
-msgstr "Position et apparence"
 
 msgid "Screen:"
 msgstr "Écran :"
@@ -54,32 +51,17 @@ msgstr "Gauche"
 msgid "Right"
 msgstr "Droite"
 
-msgid "Distance from edge (px):"
-msgstr "Distance du bord (px) :"
-
 msgid "Icon size (px):"
 msgstr "Taille des icônes (px) :"
 
 msgid "Magnification (%):"
 msgstr "Grossissement (%) :"
 
-msgid "Corner radius (px):"
-msgstr "Rayon des coins (px) :"
-
 msgid "Enable hover glow"
 msgstr "Activer le halo au survol"
 
-msgid "Hide when a window overlaps the capsule"
-msgstr "Masquer lorsqu’une fenêtre chevauche la capsule"
-
-msgid "Apply saves these settings. Changing the screen or edge briefly recreates the dock window."
-msgstr "Appliquer enregistre ces réglages. Changer d’écran ou de bord recrée brièvement la fenêtre du dock."
-
 msgid "Pinned applications"
 msgstr "Applications épinglées"
-
-msgid "Pin running applications from the dock's right-click menu. Changes to this list are saved immediately."
-msgstr "Épinglez les applications ouvertes depuis le menu contextuel du dock. Les modifications de cette liste sont enregistrées immédiatement."
 
 msgid "Up"
 msgstr "Monter"
@@ -89,18 +71,6 @@ msgstr "Descendre"
 
 msgid "Remove"
 msgstr "Retirer"
-
-msgid "Desktop entry ID, e.g. org.kde.dolphin.desktop"
-msgstr "Identifiant du fichier desktop, par exemple org.kde.dolphin.desktop"
-
-msgid "Application desktop entry"
-msgstr "Fichier desktop de l’application"
-
-msgid "Add"
-msgstr "Ajouter"
-
-msgid "Enter an installed application's desktop entry ID ending in .desktop."
-msgstr "Saisissez l’identifiant du fichier d’une application installée, se terminant par .desktop."
 
 msgid "Mode default keeps macOS unchanged. Plasma enables native task frames and the group symbol. Overrides apply only to this dock."
 msgstr "Le réglage par défaut du mode conserve l’apparence macOS. Plasma active les décorations natives et le symbole de groupe. Ces options s’appliquent uniquement à ce dock."
@@ -162,29 +132,14 @@ msgstr "Position :"
 msgid "Distance from capsule edge (px):"
 msgstr "Distance du bord de la capsule (px) :"
 
-msgid "Inactive thickness (px):"
-msgstr "Épaisseur inactive (px) :"
-
-msgid "Inactive length (px):"
-msgstr "Longueur inactive (px) :"
-
 msgid "Corner roundness (%):"
 msgstr "Arrondi des coins (%) :"
 
 msgid "Segment spacing (px):"
 msgstr "Espacement des segments (px) :"
 
-msgid "State dimensions"
-msgstr "Dimensions selon l’état"
-
 msgid "Resize on activation"
 msgstr "Redimensionner à l’activation"
-
-msgid "Active thickness (px):"
-msgstr "Épaisseur active (px) :"
-
-msgid "Active length (px):"
-msgstr "Longueur active (px) :"
 
 msgid "Resize on hover"
 msgstr "Redimensionner au survol"
@@ -258,23 +213,11 @@ msgstr "Aperçu (survolez pour tester) :"
 msgid "6 windows"
 msgstr "6 fenêtres"
 
-msgid "Capsule and style"
-msgstr "Capsule et style"
-
 msgid "Background:"
 msgstr "Fond :"
 
 msgid "Solid"
 msgstr "Uni"
-
-msgid "Transparent"
-msgstr "Transparent"
-
-msgid "Translucent"
-msgstr "Translucide"
-
-msgid "System Blur"
-msgstr "Flou système"
 
 msgid "Liquid Glass"
 msgstr "Liquid Glass"
@@ -285,17 +228,8 @@ msgstr "Opacité de la teinte du fond (%) :"
 
 
 
-msgid "Requires an enabled KWin blur effect. Liquid Glass adds tint and gloss, not optical refraction."
-msgstr "Nécessite un effet de flou KWin activé. Liquid Glass ajoute une teinte et des reflets, sans réfraction optique."
-
-msgid "Border color"
-msgstr "Couleur du contour"
-
 msgid "Border thickness (px):"
 msgstr "Épaisseur du contour (px) :"
-
-msgid "Use theme border color"
-msgstr "Utiliser la couleur de contour du thème"
 
 msgid "Border color:"
 msgstr "Couleur du contour :"
@@ -303,23 +237,11 @@ msgstr "Couleur du contour :"
 msgid "Space between icons (px):"
 msgstr "Espace entre les icônes (px) :"
 
-msgid "Padding at both ends (px):"
-msgstr "Marges aux deux extrémités (px) :"
-
-msgid "Padding across thickness (px):"
-msgstr "Marges dans l’épaisseur (px) :"
-
-msgid "End padding follows the dock's length; thickness padding follows its short axis, on every screen edge. Spacing and padding scale down with icons when space is limited."
-msgstr "Les marges aux extrémités suivent la longueur du dock ; celles dans l’épaisseur suivent son axe court, quel que soit le bord de l’écran. Les espacements et les marges diminuent avec les icônes lorsque la place manque."
-
 msgid "Blast radius (neighbor icons):"
 msgstr "Portée du grossissement (icônes voisines) :"
 
 msgid "Hover lift (px):"
 msgstr "Soulèvement au survol (px) :"
-
-msgid "Application status"
-msgstr "État des applications"
 
 msgid "Show window previews on hover"
 msgstr "Afficher les aperçus des fenêtres au survol"
@@ -338,9 +260,6 @@ msgstr "Afficher les compteurs des applications"
 
 msgid "Show application progress"
 msgstr "Afficher la progression des applications"
-
-msgid "Counters and progress depend on application support and KDE notification settings. Clicking grouped tasks still opens their window list."
-msgstr "Les compteurs et la progression dépendent des applications et des paramètres de notification de KDE. Un clic sur une application groupée ouvre toujours sa liste de fenêtres."
 
 msgid "Previous track"
 msgstr "Piste précédente"
@@ -365,9 +284,6 @@ msgstr "Volume de l’application"
 
 msgid "Behavior"
 msgstr "Comportement"
-
-msgid "Grouping and sorting"
-msgstr "Regroupement et tri"
 
 msgid "Group windows by application"
 msgstr "Regrouper les fenêtres par application"
@@ -450,35 +366,11 @@ msgstr "Uniquement les tâches de l’activité actuelle"
 msgid "Only minimized tasks"
 msgstr "Uniquement les tâches réduites"
 
-msgid "Layout and attention"
-msgstr "Disposition et attention"
-
-msgid "Task direction:"
-msgstr "Sens des tâches :"
-
-msgid "Follow system language"
-msgstr "Suivre la langue du système"
-
-msgid "Left to right / top to bottom"
-msgstr "De gauche à droite / de haut en bas"
-
-msgid "Right to left / bottom to top"
-msgstr "De droite à gauche / de bas en haut"
-
-msgid "Separate pinned and unpinned applications"
-msgstr "Séparer les applications épinglées et non épinglées"
-
 msgid "Reveal the dock when a task requests attention"
 msgstr "Afficher le dock lorsqu’une tâche demande de l’attention"
 
 msgid "Overflow scrolling takes priority over window cycling. Manual dragging is available only with manual sorting."
 msgstr "Le défilement du dock débordant est prioritaire sur celui des fenêtres. Le glisser-déposer nécessite le tri manuel."
-
-msgid "Reversing the direction also moves unpinned applications to the opposite side. Display filters do not change window avoidance."
-msgstr "Inverser le sens déplace aussi les applications non épinglées de l’autre côté. Les filtres d’affichage ne modifient pas l’évitement des fenêtres."
-
-msgid "Counters and progress depend on application support and KDE notification settings."
-msgstr "Les compteurs et la progression dépendent des applications et des paramètres de notification de KDE."
 
 msgid "Test Bounce Animation"
 msgstr "Tester l’animation de rebond"
@@ -530,9 +422,6 @@ msgstr "Impossible de modifier le démarrage automatique. Vérifiez l’installa
 
 msgid "Dock %1"
 msgstr "Dock %1"
-
-msgid "Dock:"
-msgstr "Dock :"
 
 msgid "Add dock"
 msgstr "Ajouter un dock"
@@ -633,35 +522,11 @@ msgstr "Dégradé"
 msgid "Background color:"
 msgstr "Couleur du fond :"
 
-msgid "Upper color:"
-msgstr "Couleur supérieure :"
-
-msgid "Lower color:"
-msgstr "Couleur inférieure :"
-
-msgid "Upper opacity (%):"
-msgstr "Opacité supérieure (%) :"
-
-msgid "Lower opacity (%):"
-msgstr "Opacité inférieure (%) :"
-
 msgid "Border opacity (%):"
 msgstr "Opacité de la bordure (%) :"
 
 msgid "Negative corner radii curve outward along the dock."
 msgstr "Un rayon négatif prolonge la courbe vers l’extérieur, dans la longueur du dock."
-
-msgid "Top left radius (px):"
-msgstr "Rayon supérieur gauche (px) :"
-
-msgid "Top right radius (px):"
-msgstr "Rayon supérieur droit (px) :"
-
-msgid "Bottom left radius (px):"
-msgstr "Rayon inférieur gauche (px) :"
-
-msgid "Bottom right radius (px):"
-msgstr "Rayon inférieur droit (px) :"
 
 msgid "Desktop-side color:"
 msgstr "Couleur côté bureau :"
@@ -695,18 +560,6 @@ msgstr "Masquer automatiquement"
 
 msgid "Dodge windows"
 msgstr "Éviter les fenêtres"
-
-msgid "Left margin (px):"
-msgstr "Marge gauche (px) :"
-
-msgid "Right margin (px):"
-msgstr "Marge droite (px) :"
-
-msgid "Top margin (px):"
-msgstr "Marge supérieure (px) :"
-
-msgid "Bottom margin (px):"
-msgstr "Marge inférieure (px) :"
 
 msgid "Glow radius (px, 0 = automatic):"
 msgstr "Rayon du halo (px, 0 = automatique) :"
@@ -1065,9 +918,6 @@ msgstr "Gauche et droite"
 msgid "Top and bottom"
 msgstr "Haut et bas"
 
-msgid "Keep modules at the ends"
-msgstr "Placer les modules aux extrémités"
-
 msgid "Center"
 msgstr "Centre"
 
@@ -1183,3 +1033,6 @@ msgstr "Créer un groupe sur le dock"
 
 msgid "No new applications to pin"
 msgstr "Aucune nouvelle application à épingler"
+
+msgid "Could not save settings. Check that your configuration directory is writable."
+msgstr "Impossible d’enregistrer les paramètres. Vérifiez que vous pouvez écrire dans le dossier de configuration."

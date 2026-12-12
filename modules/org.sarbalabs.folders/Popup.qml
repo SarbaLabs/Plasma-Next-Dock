@@ -182,7 +182,6 @@ Item {
         }
     }
     Repeater {
-        id: tiles
         model: root.shaped ? 0 : root.shown + 1
         delegate: PreviewButton {
             id: button

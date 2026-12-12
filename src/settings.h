@@ -15,9 +15,9 @@ public:
     bool loginAvailable() const { return m_persistent && !m_loginTemplate.isEmpty(); }
     Q_INVOKABLE bool startsAtLogin() const;
     Q_INVOKABLE bool setStartAtLogin(bool enabled);
-    QVariantMap values() const { return m_values; }
+    const QVariantMap &values() const { return m_values; }
     QString error() const { return m_error; }
-    static QVariantMap defaults();
+    static const QVariantMap &defaults();
     static QVariantMap normalized(const QVariantMap &input);
     Q_INVOKABLE bool apply(const QVariantMap &changes);
     Q_INVOKABLE bool updateModuleSettings(const QString &id, const QVariantMap &changes);
@@ -35,5 +35,6 @@ private:
     QString m_loginTemplate;
     QString m_loginEntry;
     QVariantMap m_values;
+    QVariantMap m_saved; // Last complete write, shared until the next edit.
     QString m_error;
 };

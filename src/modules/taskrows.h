@@ -35,7 +35,9 @@ private:
     bool filterAcceptsRow(int row, const QModelIndex &parent) const override;
     bool lessThan(const QModelIndex &left, const QModelIndex &right) const override;
     bool pinned(const QModelIndex &index) const;
+    void updateRoles();
     void queueRefresh();
+    void queueStackRefresh();
     void refresh();
     void applyEntries();
     QString keyFor(const QModelIndex &source) const;
@@ -56,6 +58,7 @@ private:
     QHash<QString, int> m_order;
     QHash<QByteArray, int> m_roles;
     QSet<int> m_candidateRoles;
+    QSet<int> m_stackStateRoles;
     QVariantList m_desktops;
     QVariantMap m_activities;
     quint64 m_serial = 0;
@@ -67,4 +70,5 @@ private:
     void refreshStacks();
     bool m_hasPins = false;
     bool m_pending = false;
+    bool m_candidatesPending = false;
 };

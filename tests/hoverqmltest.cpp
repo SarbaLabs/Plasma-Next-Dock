@@ -22,7 +22,7 @@
 #include <KConfigGroup>
 #include <KRunner/RunnerManager>
 #include <KSharedConfig>
-#include <KLocalizedQmlContext>
+#include "docktranslations.h"
 #include <KLocalizedString>
 #include "icons.h"
 #include "settings.h"
@@ -36,7 +36,7 @@
 #include <QUrl>
 #include <QWheelEvent>
 #include <QPointingDevice>
-#include <QQuickItem>
+
 class PreviewFixture : public QStandardItemModel
 {
     Q_OBJECT
@@ -82,11 +82,23 @@ public:
         }
         config->sync();
     }
+    // Exercise real KSycoca notifications without changing the user's catalog.
+    Q_INVOKABLE bool setExtraLauncher(bool installed) {
+        const auto dir = QStandardPaths::writableLocation(QStandardPaths::ApplicationsLocation);
+        const auto path = dir + "/AddedDuringTest.desktop";
+        if (installed ? !QFile::copy(dir + "/First.desktop", path) : !QFile::remove(path)) return false;
+        return QProcess::execute(QStringLiteral(DOCK_KBUILDSYCOCA), {QStringLiteral("--noincremental")}) == 0;
+    }
     Q_INVOKABLE bool externalDrag(QQuickItem *item, const QPointF &point, const QList<QUrl> &urls, int phase) {
         if (!item || !item->window()) return false;
         QMimeData mime;
         mime.setUrls(urls);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
+        const QPointF p = item->mapToScene(point);
+#else
+        // The minimum Qt version only accepts integral drag positions.
         const QPoint p = item->mapToScene(point).toPoint();
+#endif
         if (phase == 0) {
             QDragEnterEvent event(p, Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
             QCoreApplication::sendEvent(item->window(), &event);
@@ -233,10 +245,7 @@ public Q_SLOTS:
         KLocalizedString::addDomainLocaleDir("plasma-next-dock", QStringLiteral(DOCK_TEST_LOCALE));
         engine->rootContext()->setContextProperty("testMenuModel", &m_menuModel);
         engine->rootContext()->setContextProperty("testPreviewModel", &m_previewModel);
-        auto *localized = new KLocalizedQmlContext(engine);
-        localized->setTranslationDomain(QStringLiteral("plasma-next-dock"));
-        engine->rootContext()->setContextObject(localized);
-        QQmlEngine::setContextForObject(localized, engine->rootContext());
+        installDockTranslations(engine);
         engine->rootContext()->setContextProperty("statusSupport", new StatusSupport(engine));
         engine->rootContext()->setContextProperty("applicationMenus", new ApplicationMenuBackend(engine));
         engine->rootContext()->setContextProperty("menuTarget", new MenuTarget(engine));

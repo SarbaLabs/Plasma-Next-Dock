@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "menutarget.h"
+#include "taskroles.h"
 #include <KLocalizedString>
 #include <KNotification>
 #include <QAction>
@@ -15,10 +16,13 @@ void MenuTarget::bind(QAbstractItemModel *model, int row)
     if (m_model) disconnect(m_model, nullptr, this, nullptr);
     m_model = model;
     m_index = model ? model->index(row, 0) : QModelIndex();
+    m_roles = taskRoleIds(valid() ? model : nullptr);
     // Module and background menus have no task. Updates from the task model
     // (including popup visibility changes) must not dismiss those menus.
     if (m_index.isValid()) {
-        connect(model, &QAbstractItemModel::dataChanged, this, &MenuTarget::refresh);
+        connect(model, &QAbstractItemModel::dataChanged, this, [this](const QModelIndex &first, const QModelIndex &last) {
+            if (affectsTask(m_index, first, last)) refresh();
+        });
         connect(model, &QAbstractItemModel::rowsRemoved, this, &MenuTarget::refresh);
         connect(model, &QAbstractItemModel::rowsMoved, this, &MenuTarget::refresh);
         connect(model, &QAbstractItemModel::layoutChanged, this, &MenuTarget::refresh);
@@ -35,19 +39,16 @@ void MenuTarget::refresh()
 QVariant MenuTarget::data(const QString &role) const
 {
     if (!m_model || !valid()) return {};
-    const auto roles = m_model->roleNames();
-    for (auto it = roles.cbegin(); it != roles.cend(); ++it)
-        if (it.value() == role.toUtf8()) return m_index.data(it.key());
-    return {};
+    const int id = m_roles.value(role.toUtf8(), -1);
+    return id < 0 ? QVariant{} : m_index.data(id);
 }
 
 QVariantMap MenuTarget::killActions(QObject *owner) const
 {
     QVariantList actions;
     if (!owner || !valid()) return {};
-    const auto roles = m_model->roleNames();
-    const int pidRole = roles.key("AppPid", -1);
-    const int windowRole = roles.key("IsWindow", -1);
+    const int pidRole = m_roles.value("AppPid", -1);
+    const int windowRole = m_roles.value("IsWindow", -1);
     const bool group = data("IsGroupParent").toBool();
     const int count = group ? m_model->rowCount(m_index) : 1;
     QSet<int> seen;

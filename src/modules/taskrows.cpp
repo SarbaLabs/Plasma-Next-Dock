@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "taskrows.h"
+#include "taskroles.h"
 #include <QDateTime>
 #include <QIcon>
 #include <KService>
 #include <QUrl>
 #include <algorithm>
+#include <utility>
 
 static constexpr int nativeRowRole = Qt::UserRole + 65536;
 
@@ -50,37 +52,46 @@ void TaskRows::setTaskModel(QAbstractItemModel *model)
     m_ids.clear();
     m_stackHidden.clear();
     m_stackLeaders.clear();
-    m_roles.clear();
-    m_candidateRoles = {Qt::DisplayRole, Qt::DecorationRole};
+    updateRoles();
     if (model) {
         m_join.addSourceModel(model);
-        const auto roles = model->roleNames();
-        for (auto it = roles.begin(); it != roles.end(); ++it) m_roles.insert(it.value(), it.key());
-        for (const auto key : {"IsLauncher", "HasLauncher", "AppName", "AppId", "Activities",
-                               "VirtualDesktops", "IsOnAllVirtualDesktops", "LastActivated", "WinIdList", "LauncherUrlWithoutIcon", "LauncherUrl"}) {
-            if (m_roles.contains(key)) m_candidateRoles.insert(m_roles.value(key));
-        }
-        QSet<int> stackStateRoles;
-        for (const auto key : {"IsWindow", "IsActive", "IsMinimized", "IsDemandingAttention"}) {
-            if (m_roles.contains(key)) stackStateRoles.insert(m_roles.value(key));
-        }
         m_connections << connect(model, &QAbstractItemModel::rowsInserted, this, &TaskRows::queueRefresh)
             << connect(model, &QAbstractItemModel::rowsRemoved, this, &TaskRows::queueRefresh)
             << connect(model, &QAbstractItemModel::rowsMoved, this, &TaskRows::queueRefresh)
-            << connect(model, &QAbstractItemModel::modelReset, this, &TaskRows::queueRefresh)
+            << connect(model, &QAbstractItemModel::modelReset, this, [this] {
+                updateRoles();
+                queueRefresh();
+            })
             << connect(model, &QAbstractItemModel::layoutChanged, this, &TaskRows::queueRefresh)
             << connect(model, &QAbstractItemModel::dataChanged, this,
-                [this, stackStateRoles](const QModelIndex &first, const QModelIndex &, const QList<int> &roles) {
-                    // Geometry, hover and badge changes do not change module membership or order.
-                    if (!m_stackByLauncher.isEmpty() && (roles.isEmpty() || std::any_of(roles.begin(), roles.end(),
-                        [&](int role) { return stackStateRoles.contains(role); }))) { queueRefresh(); return; }
-                    if (!first.parent().isValid() && (roles.isEmpty() || std::any_of(roles.begin(), roles.end(),
-                        [this](int role) { return m_candidateRoles.contains(role); }))) queueRefresh();
+                [this](const QModelIndex &first, const QModelIndex &, const QList<int> &roles) {
+                    // A single change can affect both membership and stack state.
+                    // The full update takes precedence, even across queued signals.
+                    const auto affects = [&](const QSet<int> &watched) {
+                        return roles.isEmpty() || std::any_of(roles.cbegin(), roles.cend(),
+                            [&](int role) { return watched.contains(role); });
+                    };
+                    if (!first.parent().isValid() && affects(m_candidateRoles)) queueRefresh();
+                    else if (!m_stackByLauncher.isEmpty() && affects(m_stackStateRoles)) queueStackRefresh();
                 });
     }
     QSortFilterProxyModel::setSourceModel(model ? &m_join : nullptr);
     Q_EMIT taskModelChanged();
     queueRefresh();
+}
+
+void TaskRows::updateRoles()
+{
+    m_roles = taskRoleIds(m_tasks);
+    m_candidateRoles = {Qt::DisplayRole, Qt::DecorationRole};
+    m_stackStateRoles.clear();
+    for (const auto key : {"IsLauncher", "HasLauncher", "AppName", "AppId", "Activities",
+                           "VirtualDesktops", "IsOnAllVirtualDesktops", "LastActivated", "WinIdList", "LauncherUrlWithoutIcon", "LauncherUrl"}) {
+        if (m_roles.contains(key)) m_candidateRoles.insert(m_roles.value(key));
+    }
+    for (const auto key : {"IsWindow", "IsActive", "IsMinimized", "IsDemandingAttention"}) {
+        if (m_roles.contains(key)) m_stackStateRoles.insert(m_roles.value(key));
+    }
 }
 
 bool TaskRows::pinned(const QModelIndex &index) const
@@ -90,6 +101,12 @@ bool TaskRows::pinned(const QModelIndex &index) const
 
 void TaskRows::queueRefresh()
 {
+    m_candidatesPending = true;
+    queueStackRefresh();
+}
+
+void TaskRows::queueStackRefresh()
+{
     if (m_pending) return;
     m_pending = true;
     QMetaObject::invokeMethod(this, &TaskRows::refresh, Qt::QueuedConnection);
@@ -98,7 +115,11 @@ void TaskRows::queueRefresh()
 void TaskRows::refresh()
 {
     m_pending = false;
+    const bool updateCandidates = std::exchange(m_candidatesPending, false);
     refreshStacks();
+    // Focus and minimized state update the mosaic without re-sorting unrelated
+    // applications or publishing a new native row for every delegate.
+    if (!updateCandidates) return;
     QHash<QPersistentModelIndex, QString> ids;
     QVariantList candidates;
     bool hasPins = false;
@@ -315,8 +336,8 @@ void TaskRows::setLayout(const QVariantMap &zones)
         ++zone;
     }
     if (blocks == m_blocks && positions == m_zones) return;
-    m_blocks = blocks;
-    m_zones = positions;
+    m_blocks.swap(blocks);
+    m_zones.swap(positions);
     m_hasSeparators = hasSeparators;
     applyEntries();
     invalidate();
@@ -405,17 +426,19 @@ QVariant TaskRows::data(const QModelIndex &idx, int role) const
 {
     if (!idx.isValid()) return {};
     const auto source = m_join.mapToSource(mapToSource(idx));
-    if (role == stackRole) return m_stackLeaders.contains(source) ? QVariant(m_stackLeaders.value(source)) : QVariant();
+    if (role == stackRole) {
+        const auto stack = m_stackLeaders.constFind(source);
+        return stack == m_stackLeaders.cend() ? QVariant{} : QVariant(*stack);
+    }
     if (role == blockRole) return block(source);
     if (role == zoneRole) return zone(source);
     if (role == nativeRowRole) return source.model() == m_tasks ? source.row() : -1;
     if (role == separatorRole) return source.model() == &m_generic && source.data(moduleEntryRole).toMap().value("separator").toBool();
     if (source.model() == &m_generic) {
+        if (role == moduleEntryRole) return source.data(moduleEntryRole);
+        if (role != Qt::DisplayRole && role != Qt::DecorationRole) return {};
         const auto entry = source.data(moduleEntryRole).toMap();
-        if (role == moduleEntryRole) return entry;
-        if (role == Qt::DisplayRole) return entry.value("name");
-        if (role == Qt::DecorationRole) return entry.value("icon");
-        return {};
+        return entry.value(role == Qt::DisplayRole ? "name" : "icon");
     }
     return role == moduleEntryRole ? QVariant{} : source.data(role);
 }

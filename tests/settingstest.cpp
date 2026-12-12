@@ -343,6 +343,21 @@ private Q_SLOTS:
         for (auto it = disabled.cbegin(); it != disabled.cend(); ++it)
             QVERIFY(!restored.values()[it.key()].toBool());
     }
+    void saveAfterMigrationAndOverride() {
+        QTemporaryDir dir;
+        const auto file = dir.filePath("dock.ini");
+        QSettings(file, QSettings::IniFormat).setValue("visibilityMode", 3);
+        DockSettings profile(file);
+        QVERIFY(profile.apply({{"spacing", 19}}));
+        QCOMPARE(QSettings(file, QSettings::IniFormat).value("visibilityMode").toInt(), 0);
+        profile.overrideSession({{"spacing", 22}});
+        QCOMPARE(DockSettings(file).values()["spacing"].toInt(), 19);
+        QVERIFY(profile.apply({{"iconSize", 48}}));
+        DockSettings restored(file);
+        QCOMPARE(restored.values()["spacing"].toInt(), 22);
+        QCOMPARE(restored.values()["iconSize"].toInt(), 48);
+        QCOMPARE(DockSettings::normalized({{"showBadges", "false"}})["showBadges"], QVariant(false));
+    }
     void temporarySessionsNeverWrite() {
         QTemporaryDir dir; const auto file = dir.filePath("dock.ini");
         DockSettings settings(file, false);

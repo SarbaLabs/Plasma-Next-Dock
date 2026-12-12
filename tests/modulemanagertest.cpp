@@ -151,10 +151,17 @@ private Q_SLOTS:
         QTRY_COMPARE(stack()["windowCount"].toInt(), 1);
         QCOMPARE(rows.nativeRow(0), 0);
         QCOMPARE(stack()["activeIndex"].toInt(), 0);
+        bool remapped = false;
+        const auto native = rows.roleNames().key("nativeTaskRow");
+        connect(&rows, &QAbstractItemModel::dataChanged, this,
+            [&](const QModelIndex &, const QModelIndex &, const QList<int> &roles) {
+                if (roles.contains(native)) remapped = true;
+            });
         kate->setData(false, Active);
         kate->setData(true, Minimized);
         QTRY_VERIFY(stack()["allMinimized"].toBool());
         QCOMPARE(stack()["activeIndex"].toInt(), -1);
+        QVERIFY(!remapped);
 
         for (int i = 0; i < 2; ++i) kate->appendRow(new QStandardItem);
         kate->child(0)->setData(true, Minimized);

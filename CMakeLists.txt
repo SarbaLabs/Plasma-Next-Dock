@@ -26,16 +26,32 @@ find_package(PlasmaActivitiesStats REQUIRED)
 find_package(Gettext REQUIRED)
 ki18n_install(po)
 find_package(LayerShellQt REQUIRED)
+find_package(KWayland QUIET)
 find_package(PlasmaWaylandProtocols REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(WaylandClient REQUIRED IMPORTED_TARGET wayland-client)
-add_library(dockcore STATIC src/modules/taskrows.cpp src/modules/modulecatalog.cpp src/modules/modulemanager.cpp src/dockprofiles.cpp src/launcherresolver.cpp src/statussupport.h src/backgroundeffects.cpp src/geometry.cpp src/capsulegeometry.cpp src/controller.cpp src/settings.cpp src/popupanchor.cpp src/applicationmenubackend.cpp src/menutarget.cpp src/windowpreviewmodel.cpp src/layersurfaceposition.cpp)
+add_library(dockcore STATIC
+    src/dockprofiles.cpp src/settings.cpp src/launcherresolver.cpp
+    src/modules/modulecatalog.cpp src/modules/modulemanager.cpp src/modules/taskrows.cpp
+    src/controller.cpp src/controllerpopup.cpp src/popupanchor.cpp src/layersurfaceposition.cpp
+    src/geometry.cpp src/capsulegeometry.cpp src/backgroundeffects.cpp
+    src/applicationmenubackend.cpp src/menutarget.cpp src/windowpreviewmodel.cpp src/statussupport.h)
 qt_add_shaders(dockcore iconcolors PREFIX "/" FILES shaders/iconcolor.frag shaders/exteriorshadow.frag)
 target_include_directories(dockcore PUBLIC src)
 target_link_libraries(dockcore PUBLIC Qt6::Quick Qt6::Widgets KF6::I18n KF6::I18nQml KF6::KIOFileWidgets KF6::Service KF6::Notifications Plasma::ActivitiesStats)
 target_link_libraries(dockcore PRIVATE Qt6::DBus Qt6::GuiPrivate KF6::WindowSystem KF6::GuiAddons)
-add_executable(plasma-next-dock src/main.cpp src/panelreservation.cpp src/launcherrelay.cpp src/screenedge.cpp src/dockhost.cpp)
-target_link_libraries(plasma-next-dock PRIVATE dockcore Qt6::DBus KF6::CoreAddons KF6::GlobalAccel KF6::WindowSystem Qt6::WaylandClient Qt6::GuiPrivate LayerShellQt::Interface PkgConfig::WaylandClient)
+add_executable(plasma-next-dock
+    src/main.cpp src/dockhost.cpp src/settingswindow.cpp
+    src/panelreservation.cpp src/launcherrelay.cpp src/screenedge.cpp)
+target_link_libraries(plasma-next-dock PRIVATE dockcore Qt6::DBus KF6::CoreAddons KF6::GlobalAccel KF6::WindowSystem Qt6::WaylandClient LayerShellQt::Interface PkgConfig::WaylandClient)
+# Prefer the public screen-edge surface accessor without making a new
+# development package mandatory on distributions with a split KWayland.
+if(TARGET Plasma::KWaylandClient)
+    target_link_libraries(plasma-next-dock PRIVATE Plasma::KWaylandClient)
+    target_compile_definitions(plasma-next-dock PRIVATE PND_HAVE_KWAYLAND)
+else()
+    target_link_libraries(plasma-next-dock PRIVATE Qt6::GuiPrivate)
+endif()
 file(RELATIVE_PATH dock_autostart_entry "${CMAKE_INSTALL_FULL_BINDIR}"
     "${CMAKE_INSTALL_FULL_DATADIR}/plasma-next-dock/org.sarbalabs.PlasmaNextDock.desktop")
 target_compile_definitions(plasma-next-dock PRIVATE DOCK_VERSION="${PROJECT_VERSION}" DOCK_AUTOSTART_ENTRY="${dock_autostart_entry}")
@@ -47,12 +63,19 @@ endif()
 qt6_generate_wayland_protocol_client_sources(plasma-next-dock ${wayland_codegen_options} FILES
     ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-screen-edge-v1.xml)
 set(DOCK_QML_FILES
-    qml/LauncherStacks.qml qml/StackPopup.qml qml/StackMosaic.qml qml/ModulePopup.qml qml/ModulesSettings.qml qml/SeparatorSettings.qml qml/SeparatorMark.qml qml/code/SeparatorGeometry.js qml/ModuleAppearanceSettings.qml qml/ModuleSettingsHost.qml qml/ApplicationsSettings.qml qml/ApplicationChooser.qml qml/ExternalDrop.qml
+    qml/Main.qml qml/LiveTasks.qml qml/DemoTasks.qml qml/MinimizeTargets.qml
+    qml/ContextMenu.qml qml/TaskPreview.qml qml/WindowThumbnail.qml
+    qml/ExternalDrop.qml qml/LauncherStacks.qml qml/StackPopup.qml qml/StackMosaic.qml qml/ModulePopup.qml
     qml/TaskIconArtwork.qml qml/TaskBounce.qml qml/HoverAnimation.qml
-    qml/BehaviorSettings.qml qml/code/TaskBehavior.js
     qml/TaskStatus.qml qml/StatusOverlay.qml qml/MediaControls.qml qml/AudioService.qml
-    qml/SettingsForm.qml qml/Measure.qml qml/DockPalette.qml qml/ColorSetting.qml qml/CapsuleBackground.qml qml/DockIndicators.qml qml/IndicatorsSettings.qml qml/CustomIndicators.qml qml/NativeTaskIndicator.qml qml/GroupExpanderOverlay.qml qml/IndicatorTaskState.qml qml/code/IndicatorLogic.js
-    qml/TaskPreview.qml qml/WindowThumbnail.qml qml/ContextMenu.qml qml/AppearanceSettings.qml qml/IconSettings.qml qml/Settings.qml qml/Main.qml qml/LiveTasks.qml qml/DemoTasks.qml qml/CapsuleShadow.qml qml/CapsuleGlow.qml qml/code/CapsuleGeometry.js qml/code/AdaptiveLayout.js)
+    qml/DockPalette.qml qml/CapsuleBackground.qml qml/CapsuleShadow.qml qml/CapsuleGlow.qml
+    qml/DockIndicators.qml qml/CustomIndicators.qml qml/NativeTaskIndicator.qml
+    qml/GroupExpanderOverlay.qml qml/IndicatorTaskState.qml qml/SeparatorMark.qml
+    qml/Settings.qml qml/SettingsForm.qml qml/Measure.qml qml/ColorSetting.qml
+    qml/AppearanceSettings.qml qml/IconSettings.qml qml/ShadowSettings.qml qml/IndicatorsSettings.qml qml/BehaviorSettings.qml
+    qml/ApplicationsSettings.qml qml/ApplicationChooser.qml
+    qml/ModulesSettings.qml qml/ModuleSettingsHost.qml qml/ModuleAppearanceSettings.qml qml/SeparatorSettings.qml
+    qml/code/AdaptiveLayout.js qml/code/TaskBehavior.js qml/code/IndicatorLogic.js qml/code/SeparatorGeometry.js)
 qt_add_resources(plasma-next-dock dockqml PREFIX / BASE "${CMAKE_CURRENT_SOURCE_DIR}" FILES ${DOCK_QML_FILES})
 install(DIRECTORY modules/org.sarbalabs.unpinned DESTINATION ${CMAKE_INSTALL_DATADIR}/plasma-next-dock/modules)
 add_subdirectory(modules/org.sarbalabs.folders)

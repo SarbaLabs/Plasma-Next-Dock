@@ -232,7 +232,6 @@ Item {
         }
     }
     Controls.Label {
-        id: ghost
         x: page.dragPoint.x + 8
         y: page.dragPoint.y + 8
         visible: page.draggedId.length > 0

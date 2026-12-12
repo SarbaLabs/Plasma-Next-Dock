@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "windowpreviewmodel.h"
+#include "taskroles.h"
 #include <QDBusConnection>
 #include <QDBusMessage>
 
@@ -31,10 +32,8 @@ QHash<int, QByteArray> WindowPreviewModel::roleNames() const
 QVariant WindowPreviewModel::value(const QModelIndex &index, const QByteArray &name) const
 {
     if (!m_source || !index.isValid()) return {};
-    const auto roles = m_source->roleNames();
-    for (auto it = roles.cbegin(); it != roles.cend(); ++it)
-        if (it.value() == name) return index.data(it.key());
-    return {};
+    const int role = m_roles.value(name, -1);
+    return role < 0 ? QVariant{} : index.data(role);
 }
 QVariant WindowPreviewModel::data(const QModelIndex &index, int role) const
 {
@@ -60,8 +59,11 @@ void WindowPreviewModel::select(QAbstractItemModel *source, int row)
     m_target = source && row >= 0 ? source->index(row, 0) : QModelIndex();
     m_trackingTarget = m_target.isValid();
     m_source = m_trackingTarget ? source : nullptr;
+    m_roles = taskRoleIds(m_source);
     if (m_trackingTarget) {
-        connect(source, &QAbstractItemModel::dataChanged, this, &WindowPreviewModel::schedule);
+        connect(source, &QAbstractItemModel::dataChanged, this, [this](const QModelIndex &first, const QModelIndex &last) {
+            if (affectsTask(m_target, first, last)) schedule();
+        });
         connect(source, &QAbstractItemModel::rowsInserted, this, &WindowPreviewModel::schedule);
         connect(source, &QAbstractItemModel::rowsRemoved, this, &WindowPreviewModel::schedule);
         connect(source, &QAbstractItemModel::rowsMoved, this, &WindowPreviewModel::schedule);
@@ -93,7 +95,9 @@ void WindowPreviewModel::refresh()
     }
     if (windows != m_windows) {
         highlight({});
-        beginResetModel(); m_windows = windows; endResetModel();
+        beginResetModel();
+        m_windows.swap(windows);
+        endResetModel();
         Q_EMIT countChanged();
     } else if (!windows.isEmpty()) {
         Q_EMIT dataChanged(index(0), index(count() - 1));

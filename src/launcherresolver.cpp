@@ -1,23 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "launcherresolver.h"
+#include "icons.h"
 #include "urldrag.h"
-#include <KApplicationTrader>
+#include "visibleapplications.h"
+#include <KSycoca>
 #include <KService>
 #include <QFileInfo>
-#include <QCollator>
+#include <QSet>
 #include <QPainter>
 #include <algorithm>
 
+LauncherResolver::LauncherResolver(QObject *parent) : QObject(parent)
+{
+    connect(KSycoca::self(), &KSycoca::databaseChanged, this, [this] { m_installed.reset(); });
+}
+
 QVariantList LauncherResolver::applications() const
 {
-    auto services = KApplicationTrader::query([](const KService::Ptr &s) {
-        return s->isApplication() && !s->noDisplay() && s->showInCurrentDesktop();
-    });
-    QCollator collator;
-    collator.setCaseSensitivity(Qt::CaseInsensitive);
-    std::sort(services.begin(), services.end(), [&](const auto &a, const auto &b) { return collator.compare(a->name(), b->name()) < 0; });
     QVariantList result;
-    for (const auto &s : services)
+    for (const auto &s : visibleApplications())
         result << QVariantMap{{"name", s->name()}, {"description", s->genericName()}, {"icon", s->icon()},
                               {"url", "applications:" + s->storageId()}};
     return result;
@@ -37,30 +38,45 @@ QIcon LauncherResolver::mosaicIcon(const QStringList &members) const
     QPainter painter(&image);
     for (int i = 0; i < qMin<qsizetype>(4, members.size()); ++i) {
         const QString name = describe(QUrl(members[i])).value("icon").toString();
-        const auto icon = QFileInfo(name).isAbsolute() ? QIcon(name) : QIcon::fromTheme(name, QIcon::fromTheme("application-x-executable"));
+        const auto icon = launcherIcon(name);
         icon.paint(&painter, QRect(i % 2 * 32, i / 2 * 32, 32, 32));
     }
     painter.end();
     return QIcon(image);
 }
-static QString resolveLauncher(const QUrl &url, const KService::List &services)
-{
-    if (!url.isValid() || url.hasQuery() || url.hasFragment()) return {};
-    if (url.scheme() == "applications" && url.authority().isEmpty()) {
-        for (const auto &s : services)
-            if (url.path() == s->storageId()) return "applications:" + s->storageId();
-    } else if (url.isLocalFile()) {
-        const auto path = QFileInfo(url.toLocalFile()).canonicalFilePath();
-        if (path.isEmpty()) return {};
-        for (const auto &s : services)
-            if (path == QFileInfo(s->entryPath()).canonicalFilePath()) return "applications:" + s->storageId();
-    }
-    return {};
-}
+
 QString LauncherResolver::launcher(const QUrl &url) const
 {
-    return resolveLauncher(url, KApplicationTrader::query([](const KService::Ptr &s) { return s->isApplication(); }));
+    if (!url.isValid() || url.hasQuery() || url.hasFragment()) return {};
+    const bool byId = url.scheme() == "applications" && url.authority().isEmpty();
+    if (!byId && !url.isLocalFile()) return {};
+
+    // Build an allowlist from KService, never from the dropped file. Include
+    // installed NoDisplay entries, which are legitimate running tasks.
+    if (!m_installed) {
+        Installed index;
+        const auto services = KApplicationTrader::query([](const KService::Ptr &s) { return s->isApplication(); });
+        for (const auto &service : services) {
+            const auto id = service->storageId();
+            const auto entry = service->entryPath();
+            index.entryPaths.insert(id, entry);
+            const auto path = QFileInfo(entry).canonicalFilePath();
+            if (!path.isEmpty() && !index.idsByPath.contains(path)) index.idsByPath.insert(path, id);
+        }
+        m_installed = std::move(index);
+    }
+    if (byId) {
+        const auto id = url.path();
+        return m_installed->entryPaths.contains(id) ? "applications:" + id : QString();
+    }
+
+    // A symlink can change between drag enter and drop, before KSycoca signals.
+    const auto path = QFileInfo(url.toLocalFile()).canonicalFilePath();
+    const auto id = m_installed->idsByPath.value(path);
+    if (id.isEmpty() || QFileInfo(m_installed->entryPaths.value(id)).canonicalFilePath() != path) return {};
+    return "applications:" + id;
 }
+
 void LauncherResolver::dragTaskLauncher(QQuickWindow *window, const QUrl &url) const
 {
     const QUrl installed(launcher(url));
@@ -77,7 +93,6 @@ QVariantMap LauncherResolver::classify(const QList<QUrl> &urls) const
     QVariantMap plan{{"localFiles", std::all_of(urls.cbegin(), urls.cend(), [](const QUrl &url) {
         return url.isValid() && url.isLocalFile() && url.host().isEmpty() && url.path().startsWith('/');
     })}};
-    const auto services = KApplicationTrader::query([](const KService::Ptr &s) { return s->isApplication(); });
     QStringList applications;
     bool documents = false;
     bool directoriesOnly = true;
@@ -87,7 +102,7 @@ QVariantMap LauncherResolver::classify(const QList<QUrl> &urls) const
             continue;
         }
         directoriesOnly = false;
-        const auto id = resolveLauncher(url, services);
+        const auto id = launcher(url);
         if (!id.isEmpty()) {
             if (!applications.contains(id)) applications << id;
         } else {
@@ -106,23 +121,27 @@ QVariantMap LauncherResolver::classify(const QList<QUrl> &urls) const
 }
 QStringList LauncherResolver::insert(const QStringList &existing, const QStringList &added, const QString &before) const
 {
-    const auto services = KApplicationTrader::query([](const KService::Ptr &s) { return s->isApplication(); });
-    QStringList result = existing;
-    QStringList fresh;
+    if (added.isEmpty()) return existing;
+    // Keep the original spelling and order of existing pins. Resolve each
+    // alias once even when a whole menu category is added at once.
+    const auto anchor = launcher(QUrl(before));
+    QSet<QString> known;
+    qsizetype position = existing.size();
+    for (qsizetype i = 0; i < existing.size(); ++i) {
+        const auto id = launcher(QUrl(existing.at(i)));
+        if (id.isEmpty()) continue;
+        if (id == anchor && position == existing.size()) position = i;
+        known.insert(id);
+    }
+    QStringList result;
+    result.reserve(existing.size() + added.size());
+    for (qsizetype i = 0; i < position; ++i) result << existing.at(i);
     for (const auto &url : added) {
-        const auto canonical = resolveLauncher(QUrl(url), services);
-        if (canonical.isEmpty() || fresh.contains(canonical)) continue;
-        const bool present = std::any_of(existing.cbegin(), existing.cend(), [&](const auto &item) {
-            return item == canonical || resolveLauncher(QUrl(item), services) == canonical;
-        });
-        if (!present) fresh << canonical;
+        const auto id = launcher(QUrl(url));
+        if (id.isEmpty() || known.contains(id)) continue;
+        known.insert(id);
+        result << id;
     }
-    int position = result.size();
-    const auto anchor = resolveLauncher(QUrl(before), services);
-    if (!anchor.isEmpty()) {
-        for (int i = 0; i < result.size(); ++i)
-            if (result[i] == anchor || resolveLauncher(QUrl(result[i]), services) == anchor) { position = i; break; }
-    }
-    for (const auto &url : fresh) result.insert(position++, url);
+    for (qsizetype i = position; i < existing.size(); ++i) result << existing.at(i);
     return result;
 }

@@ -13,7 +13,7 @@ Donor commit: `cd5fa9d9efc31a08bbe4c6d346b46771dec4acca` (master after PR #4).
 | Destination | Source at donor commit | Treatment | License |
 |---|---|---|---|
 | `qml/CapsuleGlow.qml` | `contents/ui/CapsuleGlow.qml` | Copied with SPDX notice | GPL-2.0-or-later |
-| `qml/code/CapsuleGeometry.js` | `contents/ui/code/CapsuleGeometry.js` | Rounded geometry subset; removed unused separator functions | GPL-2.0-or-later |
+| `qml/code/CapsuleGeometry.js` (removed, historical attribution) | `contents/ui/code/CapsuleGeometry.js` | Rounded geometry subset; removed unused separator functions | GPL-2.0-or-later |
 
 The donor fork originates from [Matt-Anis/plasma-macos-dock](https://github.com/Matt-Anis/plasma-macos-dock)
 and contains KDE contributions. Preserve original file-specific attribution when

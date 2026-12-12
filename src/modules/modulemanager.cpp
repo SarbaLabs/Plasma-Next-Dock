@@ -2,7 +2,7 @@
 #include "modulemanager.h"
 #include <QQmlComponent>
 #include <QQmlContext>
-#include <KLocalizedQmlContext>
+#include "docktranslations.h"
 #include <QSet>
 
 ModuleManager::ModuleManager(const ModuleCatalog &catalog) : m_catalog(catalog)
@@ -36,9 +36,7 @@ void ModuleManager::configure(QStringList enabled, const QVariantMap &settings)
         // out of the module API. It is created only for an enabled package.
         if (!m_engine) {
             m_engine = std::make_unique<QQmlEngine>();
-            auto *strings = new KLocalizedQmlContext(m_engine.get());
-            strings->setTranslationDomain(QStringLiteral("plasma-next-dock"));
-            m_engine->rootContext()->setContextObject(strings);
+            installDockTranslations(m_engine.get());
         }
         QQmlComponent component(m_engine.get(), package->entryPoint, QQmlComponent::PreferSynchronous);
         std::unique_ptr<QObject> object(component.isReady()

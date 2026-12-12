@@ -27,18 +27,28 @@ for negative output origins.
   LayerShellQt setup and resource-backed QML. The surface uses LayerTop, no keyboard
   focus, and exclusive zone -1: anchored to the output. Always-visible mode adds a transparent, input-free layer surface with a positive exclusive zone on the same output. When a Plasma panel already reserves the same edge on the same output, the dock requests only the remaining thickness. Its single edge anchor keeps the reservation independent of corner alignment and hover animations.
 - `src/geometry.*`: pure geometry functions for placement, rounded contact and input.
-- `src/controller.*`: event-driven collision checks against a QAbstractItemModel.
-  Changes are coalesced through a queued invocation. Only geometry changes request
-  recalculation; moving a glow alone does not scan windows.
-- `src/screenedge.*`: isolated Qt Wayland protocol adapter. Generated bindings come
-  from the installed plasma-wayland-protocols package. Qt private native surface
-  access is contained here. Destruction/Hide releases the edge object.
+- `src/controller.cpp` coalesces collision checks. Changes to geometry, window
+  membership and minimized state matter. Changes to a title or the hover glow
+  leave window detection alone. `src/controllerpopup.cpp` handles the popup
+  surfaces, including their input masks and the Qt 6.8 resize workaround.
+- `src/screenedge.cpp` wraps the protocol generated from plasma-wayland-protocols.
+  When CMake finds `Plasma::KWaylandClient`, it gets the current Wayland surface
+  through [KWayland Surface::fromWindow](https://github.com/KDE/kwayland/blob/master/src/client/surface.h).
+  Builds without that development target use the Qt private adapter. Hide and
+  teardown release the edge object. A new surface requires a fresh lookup.
 - `qml/LiveTasks.qml`: a presentation TasksModel with configurable grouping and
   sorting, plus an ungrouped collision model filtered by desktop and activity.
   Activation stays in KDE's model.
+- `src/taskroles.h` indexes the roles each model supplies. Native menus and
+  previews track persistent indexes and refresh on changes to their own row
+  or its children. A layout change can move the target while a popup is open.
 - `qml/DemoTasks.qml`: inert fixture; it never launches apps or changes window state.
-- `qml/Main.qml`: initial task strip, solid capsule, continuous zoom, bounded glow.
-- `qml/CapsuleGlow.qml` and geometry helper: reused from Plasma macOS Dock.
+- `qml/Main.qml` maps the pointer once into the layout's coordinate system,
+  then uses the published slot positions and each viewport's scroll offset.
+  Drag translations still need live coordinates. `qml/MinimizeTargets.qml`
+  publishes the unrotated target rectangles for windows and stacks.
+- `qml/CapsuleGlow.qml` follows the shared capsule path. Its provenance is
+  recorded in [the license notes](licensing.md).
 
 ## Hide and reveal lifecycle
 
@@ -79,6 +89,18 @@ not a promise of cross-compositor or indefinite binary compatibility. In particu
 Qt private headers require rebuilding against the installed Qt version. Missing
 runtime QML modules fail visibly rather than silently producing an empty dock.
 
+The application menu resolves [SessionManagement](https://github.com/KDE/plasma-workspace/blob/master/libkworkspace/sessionmanagement.h)
+from `org.kde.kworkspace` at runtime. A static import would break the menu on
+the Debian 13 reference desktop, which needs `org.kde.plasma.private.sessions`.
+An unavailable backend disables the corresponding actions. Both paths keep
+KDE's capability checks and session handling.
+
+Private integrations still have a specific job. Layer surface position correction
+needs Qt platform geometry bookkeeping, and native popup placement needs Qt
+Wayland positioner overrides. Plasma's media, audio and launcher status adapters
+retain per-application matching, badges and privacy behavior. Recheck these
+contracts when raising the Qt or Plasma baseline.
+
 ## Sources consulted
 
 - [Plasma PanelView](https://github.com/KDE/plasma-workspace/blob/master/shell/panelview.cpp)
@@ -104,11 +126,17 @@ window collision, and follows capsule geometry for future configurable spacing.
 `DockSettings` owns a validated QVariantMap backed by QSettings in the application's
 own INI file. Unknown keys are ignored, numeric ranges are clamped and non-finite
 values fall back to defaults. Launcher URLs are structured desktop-entry URLs,
-normalized/deduplicated without interpreting commands. Writes use QSettings sync;
-errors are shown in the configuration window. Demo/smoke modes use memory only.
+normalized/deduplicated without interpreting commands. The first save writes
+the complete migrated profile. Later edits compare against the last successful
+write so temporary session overrides cannot hide unsaved changes. QSettings
+sync errors appear in the configuration window. Demo/smoke modes use memory only.
 
 `DockHost` owns the view, controller and screen-edge adapter as one lifecycle unit.
-The application keeps the configuration engine separate. LayerShellQt::Window::get
+The first configuration request creates the engine in `src/settingswindow.cpp`
+and loads `Settings.qml`. Later requests reuse that window. Smoke tests and `--settings` exercise
+the engine at startup. Both shadow editors use `qml/ShadowSettings.qml` with
+separate keys. Each engine has its own translation context.
+LayerShellQt::Window::get
 selects layer-shell for the dock only; the former process-wide Shell::useLayerShell
 call is removed, leaving configuration windows on normal xdg-shell. The configuration
 window can take keyboard focus while the dock cannot. Settings/menu interaction
@@ -354,9 +382,12 @@ anchor. This prevents first-window proxy transitions briefly reducing icon size.
 
 ## Installed applications and external drag
 
-LauncherResolver is shared as an API by the settings and dock engines. It queries
-KDE's installed service catalog and canonicalizes launcher identity without loading
-arbitrary desktop entries. ExternalDrop owns only drag reception and a single-shot
+LauncherResolver is shared as an API by the settings and dock engines. Each
+resolver indexes installed applications on demand and invalidates its index on
+`KSycoca::databaseChanged`. Local offers recheck the canonical path against
+the installed entry, including after a symlink changes. The picker and the
+All Applications view share visibility and collation rules. Drop validation
+also accepts installed hidden entries for running tasks. ExternalDrop owns only drag reception and a single-shot
 activation timer; a separate persistent MenuTarget protects against row reuse.
 Native TasksModel handles pinning and opening URLs. See external-drops.md for the
 accepted URL policy, UI behavior, limitations and desktop validation checklist.

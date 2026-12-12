@@ -24,7 +24,8 @@ TestCase {
             signal streamsChanged()
             property var first
             property var second
-            function streamsForPid(pid) { return pid === 101 ? [first] : pid === 202 ? [second] : []; }
+            property int pidReads: 0
+            function streamsForPid(pid) { ++pidReads; return pid === 101 ? [first] : pid === 202 ? [second] : []; }
             function streamsForAppId(id) { return id === "sandbox.app" ? [second] : []; }
             function streamsForAppName(name) { return []; }
             function hasPidMatch(name) { return false; }
@@ -35,7 +36,8 @@ TestCase {
         id: modelFactory
         QtObject {
             function makeModelIndex(row, child) { return child === undefined ? -1 : child; }
-            function rowCount(index) { return 2; }
+            property int groupReads: 0
+            function rowCount(index) { ++groupReads; return 2; }
             function data(index, role) { return index === 0 ? 101 : 202; }
         }
     }
@@ -48,8 +50,12 @@ TestCase {
         const status = component.createObject(test, {task: {IsGroupParent: true, AppPid: 101},
             taskIndex: 0, tasksModel: model, audio: audio, launcherEnabled: false});
         tryCompare(status, "streams", [a, b]);
-        status.task = {IsWindow: true, AppPid: 101, AppId: "sandbox.app"};
+        compare(audio.pidReads, 2);
+        const reads = model.groupReads;
+        status.task = {IsGroupParent: true, AppPid: 101, AppId: "sandbox.app"};
         tryCompare(status, "streams", [b]);
+        compare(model.groupReads, reads);
+        compare(audio.pidReads, 2);
         status.task = {IsLauncher: true, AppPid: 101};
         tryCompare(status, "streams", []);
         status.destroy(); audio.destroy(); model.destroy(); a.destroy(); b.destroy();

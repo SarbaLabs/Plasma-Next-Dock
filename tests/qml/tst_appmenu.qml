@@ -99,6 +99,16 @@ TestCase {
         verify(search.activeFocus);
     }
 
+    function test_sessionContract() {
+        // Check the installed backend without sending real session requests.
+        const backend = findChild(loader.item, "sessionBar").backend;
+        verify(!!backend);
+        for (const action of ["Suspend", "Hibernate", "Reboot", "Shutdown", "Lock", "SwitchUser", "Logout"])
+            compare(typeof backend["can" + action], "boolean", action);
+        for (const method of ["suspend", "hibernate", "requestReboot", "requestShutdown", "lock", "switchUser", "requestLogout"])
+            compare(typeof backend[method], "function", method);
+    }
+
     function test_arrowFooter() {
         const page = loader.item;
         const view = findChild(page, "menuContents");
