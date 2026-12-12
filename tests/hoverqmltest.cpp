@@ -22,7 +22,7 @@
 #include <KConfigGroup>
 #include <KRunner/RunnerManager>
 #include <KSharedConfig>
-#include <KLocalizedQmlContext>
+#include "docktranslations.h"
 #include <KLocalizedString>
 #include "icons.h"
 #include "settings.h"
@@ -233,10 +233,7 @@ public Q_SLOTS:
         KLocalizedString::addDomainLocaleDir("plasma-next-dock", QStringLiteral(DOCK_TEST_LOCALE));
         engine->rootContext()->setContextProperty("testMenuModel", &m_menuModel);
         engine->rootContext()->setContextProperty("testPreviewModel", &m_previewModel);
-        auto *localized = new KLocalizedQmlContext(engine);
-        localized->setTranslationDomain(QStringLiteral("plasma-next-dock"));
-        engine->rootContext()->setContextObject(localized);
-        QQmlEngine::setContextForObject(localized, engine->rootContext());
+        installDockTranslations(engine);
         engine->rootContext()->setContextProperty("statusSupport", new StatusSupport(engine));
         engine->rootContext()->setContextProperty("applicationMenus", new ApplicationMenuBackend(engine));
         engine->rootContext()->setContextProperty("menuTarget", new MenuTarget(engine));

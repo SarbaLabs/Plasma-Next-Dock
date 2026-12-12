@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-#include "launcherresolver.h"
+#include "settingswindow.h"
 #include "launcherrelay.h"
 #include "dockhost.h"
 #include <QIcon>
@@ -11,9 +11,6 @@
 #include <QCommandLineParser>
 #include <QApplication>
 #include <KLocalizedString>
-#include <KLocalizedQmlContext>
-#include <QQmlApplicationEngine>
-#include <QQmlContext>
 #include <QScreen>
 #include <QAction>
 #include <KGlobalAccel>
@@ -124,43 +121,16 @@ int main(int argc, char **argv)
     DockProfiles profiles(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + "/plasma-next-dock.ini",
                           !demo && !smoke, QDir::cleanPath(app.applicationDirPath() + "/" + DOCK_AUTOSTART_ENTRY));
     profiles.current()->overrideSession(overrides);
-    QQmlApplicationEngine configEngine;
-    auto *configTranslations = new KLocalizedQmlContext(&configEngine);
-    configTranslations->setTranslationDomain(QStringLiteral("plasma-next-dock"));
-    configEngine.rootContext()->setContextObject(configTranslations);
-    QQmlEngine::setContextForObject(configTranslations, configEngine.rootContext());
-    configEngine.rootContext()->setContextProperty("dockSettings", profiles.current());
-    configEngine.rootContext()->setContextProperty("dockProfiles", &profiles);
-    QVariantMap moduleCatalog;
-    for (auto it = catalog.cbegin(); it != catalog.cend(); ++it) moduleCatalog.insert(it.key(), it->metadata);
-    configEngine.rootContext()->setContextProperty("moduleCatalog", moduleCatalog);
-    configEngine.rootContext()->setContextProperty("launcherResolver", new LauncherResolver(&configEngine));
+    bool configFailed = false;
+    std::unique_ptr<SettingsWindow> configEngine;
+    QQuickWindow *configWindow = nullptr;
     auto outputs = [&] {
         QStringList names;
-        QVariantMap descriptions;
-        for (const auto *screen : app.screens()) {
-            const QString connector = screen->name();
-            names << connector;
-            const QString make = screen->manufacturer().simplified();
-            QString model = screen->model().simplified();
-            if (model.compare(connector, Qt::CaseInsensitive) == 0) model.clear();
-            if (!make.isEmpty() && !model.startsWith(make, Qt::CaseInsensitive))
-                model = model.isEmpty() ? make : make + " " + model;
-            descriptions.insert(connector, model);
-        }
-        configEngine.rootContext()->setContextProperty("outputDescriptions", descriptions);
-        const QString primary = app.primaryScreen() ? app.primaryScreen()->name() : QString();
-        configEngine.rootContext()->setContextProperty("primaryOutput", primary);
-        profiles.setOutputs(names, primary);
-        configEngine.rootContext()->setContextProperty("outputNames", QStringList{QString()} + names);
+        for (const auto *screen : app.screens()) names << screen->name();
+        profiles.setOutputs(names, app.primaryScreen() ? app.primaryScreen()->name() : QString());
+        if (configEngine) configEngine->updateOutputs();
     };
     outputs();
-    bool configFailed = false;
-    QObject::connect(&configEngine, &QQmlEngine::warnings, &app, [&] { configFailed = true; });
-    QObject::connect(&configEngine, &QQmlEngine::quit, &app, &QCoreApplication::quit);
-    configEngine.load(QUrl(QStringLiteral("qrc:/qml/Settings.qml")));
-    if (configEngine.rootObjects().isEmpty() || (smoke && configFailed)) return 1;
-    auto *configWindow = qobject_cast<QQuickWindow *>(configEngine.rootObjects().first());
     std::map<DockSettings *, std::unique_ptr<DockHost>> hosts;
     QObject connections;
     LauncherRelay launcherRelay;
@@ -181,11 +151,12 @@ int main(int argc, char **argv)
                 host.reset();
                 host = std::make_unique<DockHost>(profile, screen, demo, wayland, catalog);
             }
-            host->update(configWindow->isVisible() && profiles.current() == profile);
+            host->update(configWindow && configWindow->isVisible() && profiles.current() == profile);
             if (host->hasApplicationsMenu()) launcherOutputs.append(output);
             if (host->failed()) { configFailed = true; app.exit(1); }
         }
         launcherRelay.setOutputs(launcherOutputs);
+        if (!configWindow) return;
         const auto selected = hosts.find(profiles.current());
         auto *root = selected == hosts.end() ? nullptr : selected->second->view()->rootObject();
         configWindow->setProperty("selectedTasks", root ? root->property("presentationTasks") : QVariant::fromValue<QObject *>(nullptr));
@@ -199,16 +170,33 @@ int main(int argc, char **argv)
     });
     QObject::connect(&profiles, &DockProfiles::profileChanged, &connections, refresh, Qt::QueuedConnection);
     QObject::connect(&profiles, &DockProfiles::listChanged, &connections, refresh);
-    QObject::connect(configWindow, &QWindow::visibleChanged, &connections, refresh, Qt::QueuedConnection);
+    // Keep the second engine and all settings controls out of the normal
+    // startup path. Smoke tests still load them, including when hidden.
+    auto ensureSettings = [&] {
+        if (configWindow) return true;
+        configEngine = std::make_unique<SettingsWindow>();
+        QObject::connect(configEngine.get(), &QQmlEngine::warnings, &connections, [&] { configFailed = true; });
+        QObject::connect(configEngine.get(), &QQmlEngine::quit, &app, &QCoreApplication::quit);
+        configWindow = configEngine->loadFor(profiles, catalog);
+        if (!configWindow) {
+            configEngine.reset();
+            return false;
+        }
+        QObject::connect(configWindow, &QWindow::visibleChanged, &connections, refresh, Qt::QueuedConnection);
+        return true;
+    };
     QObject::connect(&profiles, &DockProfiles::selectionChanged, &connections, [&] {
-        configEngine.rootContext()->setContextProperty("dockSettings", profiles.current());
-        if (configWindow->isVisible()) QMetaObject::invokeMethod(configWindow, "openSettings");
+        if (configEngine) configEngine->selectProfile(profiles);
         refresh();
     });
     QObject::connect(&profiles, &DockProfiles::openRequested, &connections, [&] {
-        QMetaObject::invokeMethod(configWindow, "openSettings");
-        configWindow->requestActivate();
+        if (!configWindow) {
+            if (!ensureSettings()) return;
+            refresh();
+        }
+        configEngine->open();
     });
+    if ((smoke || parser.isSet("settings")) && !ensureSettings()) return 1;
     refresh();
     for (const auto &entry : hosts) if (entry.second->failed()) return 1;
     if (configFailed && smoke) return 1;
