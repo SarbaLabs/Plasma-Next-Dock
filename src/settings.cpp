@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "settings.h"
+#include <KLocalizedString>
 #include <QUrl>
 #include <QDir>
 #include <QFileInfo>
@@ -333,7 +334,7 @@ bool DockSettings::apply(const QVariantMap &changes)
         }
         m_store.sync();
         if (m_store.status() != QSettings::NoError) {
-            m_error = tr("Could not save settings. Check that your configuration directory is writable.");
+            m_error = i18n("Could not save settings. Check that your configuration directory is writable.");
             Q_EMIT errorChanged(); return false;
         }
         m_saved = next;
