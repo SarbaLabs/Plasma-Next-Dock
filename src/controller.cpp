@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "controller.h"
-#include "backgroundeffects.h"
 #include <KModifierKeyInfo>
 #include <QMouseEvent>
 #include <QGuiApplication>
@@ -160,6 +159,16 @@ void DockController::updatePointerHover()
     m_pointerHovered = hovered;
     Q_EMIT pointerHoveredChanged();
 }
+// The ungrouped collision model can be replaced or reset independently of
+// the displayed tasks. Titles, icons and activation dates do not affect dodge.
+void DockController::updateCollisionRoles()
+{
+    const auto roles = m_model->roleNames();
+    m_geometryRole = roles.key("Geometry", -1);
+    m_windowRole = roles.key("IsWindow", -1);
+    m_minimizedRole = roles.key("IsMinimized", -1);
+}
+
 void DockController::setModel(QAbstractItemModel *model)
 {
     if (m_model == model) return;
@@ -167,11 +176,17 @@ void DockController::setModel(QAbstractItemModel *model)
     m_connections.clear();
     m_model = model;
     if (model) {
+        updateCollisionRoles();
         auto update = [this] { scheduleEvaluation(); };
-        m_connections << connect(model, &QAbstractItemModel::dataChanged, this, update)
+        auto reset = [this] { updateCollisionRoles(); scheduleEvaluation(); };
+        auto changed = [this](const QModelIndex &, const QModelIndex &, const QList<int> &roles) {
+            if (roles.isEmpty() || roles.contains(m_geometryRole) || roles.contains(m_windowRole)
+                || roles.contains(m_minimizedRole)) scheduleEvaluation();
+        };
+        m_connections << connect(model, &QAbstractItemModel::dataChanged, this, changed)
                       << connect(model, &QAbstractItemModel::rowsInserted, this, update)
                       << connect(model, &QAbstractItemModel::rowsRemoved, this, update)
-                      << connect(model, &QAbstractItemModel::modelReset, this, update)
+                      << connect(model, &QAbstractItemModel::modelReset, this, reset)
                       << connect(model, &QAbstractItemModel::layoutChanged, this, update)
                       << connect(model, &QObject::destroyed, this, update);
     }
@@ -189,15 +204,22 @@ QVariantMap DockController::capsuleDrawing(QSizeF size, const QList<qreal> &corn
 {
     return DockGeometry::capsuleDrawing(size, corners, vertical, border);
 }
-void DockController::setGeometry(QRectF rect, qreal radius, QVariantList icons, int edge, const QList<qreal> &corners, QRectF interactionBounds, QRectF dodgeBounds)
+void DockController::setGeometry(QRectF rect, qreal radius, const QVariantList &icons, int edge, const QList<qreal> &corners, QRectF interactionBounds, QRectF dodgeBounds)
 {
-    QList<QRectF> iconRects;
-    for (const auto &icon : icons) iconRects << icon.toRectF();
     const QSize bounds = m_pointerTarget ? m_pointerTarget->size().toSize()
         : (m_window ? m_window->size() : QSize());
-    const auto shape = corners.size() == 4 ? DockGeometry::capsule(rect, corners, edge >= DockGeometry::Left) : DockGeometry::capsule(rect, radius);
     const QRect canvas(QPoint(), bounds);
     const QRect hitBounds = interactionBounds.isEmpty() ? canvas : interactionBounds.toAlignedRect().intersected(canvas);
+    // Scrolling within a fixed viewport moves icons but often leaves all
+    // input bands unchanged. Never reuse a mask across a canvas resize.
+    InputGeometry geometry{rect, radius, icons, edge, corners, hitBounds};
+    if (geometry == m_inputGeometry && dodgeBounds == m_dodgeBounds) return;
+    m_inputGeometry = std::move(geometry);
+    QList<QRectF> iconRects;
+    iconRects.reserve(icons.size());
+    for (const auto &icon : icons) iconRects << icon.toRectF();
+    const auto shape = corners.size() == 4 ? DockGeometry::capsule(rect, corners, edge >= DockGeometry::Left)
+                                           : DockGeometry::capsule(rect, radius);
     const QRegion input = DockGeometry::inputRegion(rect, shape, iconRects,
         hitBounds, static_cast<DockGeometry::Edge>(edge));
     if (input != m_lastInput) {
@@ -236,6 +258,7 @@ void DockController::setEdgeAvailable(bool value)
 }
 void DockController::setVisibility(DockGeometry::Visibility value)
 {
+    if (m_visibility == value) return;
     m_visibility = value;
     evaluate();
 }
@@ -255,12 +278,7 @@ void DockController::scheduleEvaluation()
 // and desktop. Test the dock footprint in compositor coordinates.
 bool DockController::overlapsVisibleWindow() const
 {
-    if (!m_model) return false;
-    const auto roles = m_model->roleNames();
-    const int geometryRole = roles.key("Geometry", -1);
-    const int windowRole = roles.key("IsWindow", -1);
-    const int minimizedRole = roles.key("IsMinimized", -1);
-    if (geometryRole < 0 || windowRole < 0 || minimizedRole < 0) return false;
+    if (!m_model || m_geometryRole < 0 || m_windowRole < 0 || m_minimizedRole < 0) return false;
 
     const auto bounds = m_dodgeBounds.translated(m_origin);
     const auto capsule = bounds.isEmpty() ? m_shape.translated(m_origin) : QPainterPath{};
@@ -268,10 +286,12 @@ bool DockController::overlapsVisibleWindow() const
     // on this output first, including when inverted corners extend past it.
     QRectF footprint = bounds.isEmpty() ? capsule.boundingRect() : bounds;
     if (!m_output.isEmpty()) footprint = footprint.intersected(m_output);
-    for (int row = 0; row < m_model->rowCount(); ++row) {
+    if (footprint.isEmpty()) return false;
+    const int count = m_model->rowCount();
+    for (int row = 0; row < count; ++row) {
         const auto index = m_model->index(row, 0);
-        if (!index.data(windowRole).toBool() || index.data(minimizedRole).toBool()) continue;
-        const QRectF window = index.data(geometryRole).toRectF();
+        if (!index.data(m_windowRole).toBool() || index.data(m_minimizedRole).toBool()) continue;
+        const QRectF window = index.data(m_geometryRole).toRectF();
         const QRectF overlap = window.intersected(footprint);
         if (!overlap.isEmpty() && (!bounds.isEmpty() || capsule.intersects(overlap))) return true;
     }
@@ -287,116 +307,4 @@ void DockController::evaluate()
     m_overlapping = overlap;
     m_hideRequested = hide;
     Q_EMIT stateChanged();
-}
-
-bool DockController::filterPopupEvent(QObject *watched, QEvent *event)
-{
-    if (event->type() == QEvent::Hide && m_resizingPopup) {
-        m_resizingPopup = false;
-        Q_EMIT popupResizeFinished(false);
-    }
-    if (event->type() != QEvent::MouseMove && event->type() != QEvent::MouseButtonPress
-        && event->type() != QEvent::MouseButtonRelease) return false;
-
-    const auto *mouse = static_cast<QMouseEvent *>(event);
-    if (m_resizingPopup) {
-        // Qt 6.8 drops Quick grabs while forwarding popup moves. Track the
-        // window events through release even if the pointer outruns the resize.
-        if (event->type() == QEvent::MouseMove && mouse->buttons().testFlag(Qt::LeftButton)) {
-            Q_EMIT popupResizeMoved(mouse->globalPosition() - m_resizePress);
-            return true;
-        }
-        if (event->type() == QEvent::MouseButtonRelease && mouse->button() == Qt::LeftButton) {
-            m_resizingPopup = false;
-            Q_EMIT popupResizeMoved(mouse->globalPosition() - m_resizePress);
-            Q_EMIT popupResizeFinished(true);
-        }
-        return false;
-    }
-    // The grabbed popup and its dock can move when a gap opens. Follow the
-    // event in screen coordinates even when Qt forwards it to the other window.
-    if (m_stackMemberGrab) {
-        const bool released = event->type() == QEvent::MouseButtonRelease && mouse->button() == Qt::LeftButton;
-        if (released || (event->type() == QEvent::MouseMove && mouse->buttons().testFlag(Qt::LeftButton))) {
-            Q_EMIT stackMemberPointer(mouse->globalPosition(), released);
-            // Leave the release to Quick so its button and handler can reset.
-            return !released;
-        }
-        return false;
-    }
-    if (watched != m_modulePopup || !m_pointerWindow) return false;
-    const auto global = mouse->globalPosition().toPoint();
-    // Qt offers the active popup a copy of dock mouse events even when Wayland
-    // selected the dock through the shadow. Decline it so Qt delivers the original.
-    if (!m_modulePopup->mask().contains(m_modulePopup->mapFromGlobal(global))
-        && m_lastInput.contains(m_pointerWindow->mapFromGlobal(global))) {
-        event->ignore();
-        return true;
-    }
-    return false;
-}
-
-void DockController::beginPopupResize(QQuickItem *grip, QPointF press)
-{
-    if (!grip || !m_modulePopup || grip->window() != m_modulePopup) return;
-    m_resizePress = grip->mapToGlobal(press);
-    m_resizingPopup = true;
-}
-
-void DockController::updatePopupSurface(QQuickItem *item, const QList<qreal> &corners, bool vertical, qreal border, bool blur, const QVariantList &fanEntries, QRectF corridor)
-{
-    if (!item || !item->window() || item->size().isEmpty()) return;
-    auto *window = item->window();
-    const bool keyboardMenu = window->property("dockKeyboardMenu").toBool();
-    if (!keyboardMenu && window->type() != Qt::Popup) return;
-    if (m_modulePopup != window) {
-        if (m_modulePopup) m_modulePopup->removeEventFilter(this);
-        m_resizingPopup = false;
-        m_modulePopup = window;
-        window->installEventFilter(this);
-    }
-    const auto fill = DockGeometry::capsule(item->mapRectToScene(item->boundingRect()), corners, vertical);
-    if (fill.isEmpty()) return;
-    // The Wayland surface includes room for the shadow. Only the fill and
-    // its outer border receive input, leaving the dock reachable underneath.
-    QRegion input(fill.toFillPolygon().toPolygon());
-    if (border > 0) {
-        QPainterPathStroker stroke;
-        stroke.setWidth(2 * border);
-        stroke.setJoinStyle(Qt::RoundJoin);
-        input |= QRegion(stroke.createStroke(fill).toFillPolygon().toPolygon(), Qt::WindingFill);
-    }
-    QPainterPath blurShape = fill;
-    if (!fanEntries.isEmpty()) {
-        // KWin expects window coordinates. Keep the icon interactive but apply
-        // backdrop blur only to the rotated, rounded surface behind the text.
-        blurShape = {};
-        input = {};
-        for (const auto &entry : fanEntries) {
-            const auto parts = entry.toMap();
-            for (const auto &key : {QStringLiteral("label"), QStringLiteral("icon")}) {
-                auto *part = qobject_cast<QQuickItem *>(parts.value(key).value<QObject *>());
-                if (!part || part->window() != window) continue;
-                QPainterPath local;
-                const bool label = key == QStringLiteral("label");
-                if (label) local.addRoundedRect(part->boundingRect(), 4, 4);
-                else local.addRect(part->boundingRect());
-                const auto scene = part->itemTransform(window->contentItem(), nullptr).map(local);
-                input |= QRegion(scene.toFillPolygon().toPolygon());
-                if (label) blurShape.addPath(scene);
-            }
-        }
-    }
-    if (window->property("dockDocumentDrag").toBool() && !corridor.isEmpty())
-        input |= item->mapRectToScene(corridor).toAlignedRect();
-    if (keyboardMenu && !window->property("dockDocumentDrag").toBool() && m_pointerWindow) {
-        // Outside clicks dismiss the menu; dock icons remain directly reachable.
-        const QPoint offset = window->mapFromGlobal(m_pointerWindow->mapToGlobal(QPoint()));
-        input |= QRegion(QRect(QPoint(), window->size())) - m_lastInput.translated(offset);
-    }
-    if (window->mask() != input) window->setMask(input);
-    auto *effects = window->findChild<BackgroundEffects *>(QString(), Qt::FindDirectChildrenOnly);
-    if (!effects) effects = new BackgroundEffects(window, window);
-    effects->configure({{"systemBlur", blur}});
-    effects->setGeometry(blurShape);
 }

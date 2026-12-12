@@ -29,7 +29,12 @@ find_package(LayerShellQt REQUIRED)
 find_package(PlasmaWaylandProtocols REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(WaylandClient REQUIRED IMPORTED_TARGET wayland-client)
-add_library(dockcore STATIC src/modules/taskrows.cpp src/modules/modulecatalog.cpp src/modules/modulemanager.cpp src/dockprofiles.cpp src/launcherresolver.cpp src/statussupport.h src/backgroundeffects.cpp src/geometry.cpp src/capsulegeometry.cpp src/controller.cpp src/settings.cpp src/popupanchor.cpp src/applicationmenubackend.cpp src/menutarget.cpp src/windowpreviewmodel.cpp src/layersurfaceposition.cpp)
+add_library(dockcore STATIC
+    src/dockprofiles.cpp src/settings.cpp src/launcherresolver.cpp
+    src/modules/modulecatalog.cpp src/modules/modulemanager.cpp src/modules/taskrows.cpp
+    src/controller.cpp src/controllerpopup.cpp src/popupanchor.cpp src/layersurfaceposition.cpp
+    src/geometry.cpp src/capsulegeometry.cpp src/backgroundeffects.cpp
+    src/applicationmenubackend.cpp src/menutarget.cpp src/windowpreviewmodel.cpp src/statussupport.h)
 qt_add_shaders(dockcore iconcolors PREFIX "/" FILES shaders/iconcolor.frag shaders/exteriorshadow.frag)
 target_include_directories(dockcore PUBLIC src)
 target_link_libraries(dockcore PUBLIC Qt6::Quick Qt6::Widgets KF6::I18n KF6::I18nQml KF6::KIOFileWidgets KF6::Service KF6::Notifications Plasma::ActivitiesStats)
