@@ -26,6 +26,7 @@ find_package(PlasmaActivitiesStats REQUIRED)
 find_package(Gettext REQUIRED)
 ki18n_install(po)
 find_package(LayerShellQt REQUIRED)
+find_package(KWayland QUIET)
 find_package(PlasmaWaylandProtocols REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(WaylandClient REQUIRED IMPORTED_TARGET wayland-client)
@@ -42,7 +43,15 @@ target_link_libraries(dockcore PRIVATE Qt6::DBus Qt6::GuiPrivate KF6::WindowSyst
 add_executable(plasma-next-dock
     src/main.cpp src/dockhost.cpp src/settingswindow.cpp
     src/panelreservation.cpp src/launcherrelay.cpp src/screenedge.cpp)
-target_link_libraries(plasma-next-dock PRIVATE dockcore Qt6::DBus KF6::CoreAddons KF6::GlobalAccel KF6::WindowSystem Qt6::WaylandClient Qt6::GuiPrivate LayerShellQt::Interface PkgConfig::WaylandClient)
+target_link_libraries(plasma-next-dock PRIVATE dockcore Qt6::DBus KF6::CoreAddons KF6::GlobalAccel KF6::WindowSystem Qt6::WaylandClient LayerShellQt::Interface PkgConfig::WaylandClient)
+# Prefer the public screen-edge surface accessor without making a new
+# development package mandatory on distributions with a split KWayland.
+if(TARGET Plasma::KWaylandClient)
+    target_link_libraries(plasma-next-dock PRIVATE Plasma::KWaylandClient)
+    target_compile_definitions(plasma-next-dock PRIVATE PND_HAVE_KWAYLAND)
+else()
+    target_link_libraries(plasma-next-dock PRIVATE Qt6::GuiPrivate)
+endif()
 file(RELATIVE_PATH dock_autostart_entry "${CMAKE_INSTALL_FULL_BINDIR}"
     "${CMAKE_INSTALL_FULL_DATADIR}/plasma-next-dock/org.sarbalabs.PlasmaNextDock.desktop")
 target_compile_definitions(plasma-next-dock PRIVATE DOCK_VERSION="${PROJECT_VERSION}" DOCK_AUTOSTART_ENTRY="${dock_autostart_entry}")

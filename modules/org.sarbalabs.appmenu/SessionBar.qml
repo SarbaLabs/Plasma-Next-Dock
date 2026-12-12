@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import QtQuick
 import QtQuick.Controls as C
-import org.kde.plasma.private.sessions as Sessions
 
 Item {
     id: bar
@@ -25,8 +24,19 @@ Item {
         } else return;
         event.accepted = true;
     }
-    Sessions.SessionManagement { id: session }
-    property var backend: session
+    // A static import would prevent the whole menu from opening on Plasma
+    // 6.3, which exposes SessionManagement only under the legacy URI.
+    function createSession() {
+        for (const uri of ["org.kde.kworkspace", "org.kde.plasma.private.sessions"]) {
+            const component = Qt.createComponent(uri, "SessionManagement");
+            if (component.status !== Component.Ready) continue;
+            const session = component.createObject(bar);
+            if (session) return session;
+        }
+        console.warn("Plasma session actions unavailable");
+        return null;
+    }
+    property var backend: createSession()
     implicitHeight: buttons.implicitHeight
 
     // Measure the actual translated buttons, including the current theme's
@@ -92,10 +102,10 @@ Item {
             iconName: "system-shutdown"
             compact: personal.compact && directWidth + personal.groupedWidth > bar.width
             actions: [
-                C.Action { text: i18n("Sleep"); icon.name: "system-suspend"; enabled: bar.backend.canSuspend; onTriggered: { bar.backend.suspend(); bar.dismiss(); } },
-                C.Action { text: i18n("Hibernate"); icon.name: "system-suspend-hibernate"; enabled: bar.backend.canHibernate; onTriggered: { bar.backend.hibernate(); bar.dismiss(); } },
-                C.Action { text: i18n("Restart…"); icon.name: "system-reboot"; enabled: bar.backend.canReboot; onTriggered: { bar.backend.requestReboot(); bar.dismiss(); } },
-                C.Action { text: i18n("Shut Down…"); icon.name: "system-shutdown"; enabled: bar.backend.canShutdown; onTriggered: { bar.backend.requestShutdown(); bar.dismiss(); } }
+                C.Action { text: i18n("Sleep"); icon.name: "system-suspend"; enabled: !!bar.backend?.canSuspend; onTriggered: { bar.backend.suspend(); bar.dismiss(); } },
+                C.Action { text: i18n("Hibernate"); icon.name: "system-suspend-hibernate"; enabled: !!bar.backend?.canHibernate; onTriggered: { bar.backend.hibernate(); bar.dismiss(); } },
+                C.Action { text: i18n("Restart…"); icon.name: "system-reboot"; enabled: !!bar.backend?.canReboot; onTriggered: { bar.backend.requestReboot(); bar.dismiss(); } },
+                C.Action { text: i18n("Shut Down…"); icon.name: "system-shutdown"; enabled: !!bar.backend?.canShutdown; onTriggered: { bar.backend.requestShutdown(); bar.dismiss(); } }
             ]
         }
         ActionGroup {
@@ -105,9 +115,9 @@ Item {
             iconName: "system-log-out"
             compact: directWidth > 0 && power.directWidth + directWidth > bar.width
             actions: [
-                C.Action { text: i18n("Lock"); icon.name: "system-lock-screen"; enabled: bar.backend.canLock; onTriggered: { bar.backend.lock(); bar.dismiss(); } },
-                C.Action { text: i18n("Switch User"); icon.name: "system-switch-user"; enabled: bar.backend.canSwitchUser; onTriggered: { bar.backend.switchUser(); bar.dismiss(); } },
-                C.Action { text: i18n("Log Out…"); icon.name: "system-log-out"; enabled: bar.backend.canLogout; onTriggered: { bar.backend.requestLogout(); bar.dismiss(); } }
+                C.Action { text: i18n("Lock"); icon.name: "system-lock-screen"; enabled: !!bar.backend?.canLock; onTriggered: { bar.backend.lock(); bar.dismiss(); } },
+                C.Action { text: i18n("Switch User"); icon.name: "system-switch-user"; enabled: !!bar.backend?.canSwitchUser; onTriggered: { bar.backend.switchUser(); bar.dismiss(); } },
+                C.Action { text: i18n("Log Out…"); icon.name: "system-log-out"; enabled: !!bar.backend?.canLogout; onTriggered: { bar.backend.requestLogout(); bar.dismiss(); } }
             ]
         }
     }
