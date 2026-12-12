@@ -82,6 +82,13 @@ public:
         }
         config->sync();
     }
+    // Exercise real KSycoca notifications without changing the user's catalog.
+    Q_INVOKABLE bool setExtraLauncher(bool installed) {
+        const auto dir = QStandardPaths::writableLocation(QStandardPaths::ApplicationsLocation);
+        const auto path = dir + "/AddedDuringTest.desktop";
+        if (installed ? !QFile::copy(dir + "/First.desktop", path) : !QFile::remove(path)) return false;
+        return QProcess::execute(QStringLiteral(DOCK_KBUILDSYCOCA), {QStringLiteral("--noincremental")}) == 0;
+    }
     Q_INVOKABLE bool externalDrag(QQuickItem *item, const QPointF &point, const QList<QUrl> &urls, int phase) {
         if (!item || !item->window()) return false;
         QMimeData mime;

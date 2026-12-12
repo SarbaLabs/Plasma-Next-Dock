@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-#include <KApplicationTrader>
+#include "visibleapplications.h"
 #include <KConfigGroup>
 #include <KConfigWatcher>
 #include <KIconDialog>
@@ -92,16 +92,8 @@ public:
     }
     Q_INVOKABLE QVariantList allApplications() const
     {
-        auto services = KApplicationTrader::query([](const KService::Ptr &service) {
-            return service->isApplication() && !service->noDisplay() && service->showInCurrentDesktop();
-        });
-        QCollator collator;
-        collator.setCaseSensitivity(Qt::CaseInsensitive);
-        std::sort(services.begin(), services.end(), [&](const auto &a, const auto &b) {
-            return collator.compare(a->name(), b->name()) < 0;
-        });
         QVariantList rows;
-        for (const auto &service : services) rows << application(service.data());
+        for (const auto &service : visibleApplications()) rows << application(service.data());
         return rows;
     }
     Q_INVOKABLE QVariantList favorites(const QStringList &ids) const

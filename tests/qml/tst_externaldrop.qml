@@ -335,6 +335,20 @@ TestCase {
         compare(launcherResolver.classify([testLauncherUrls[0], "file:///tmp/file.txt"]).kind, undefined);
         compare(launcherResolver.classify(["javascript:alert(1)"]).kind, undefined);
     }
+    function test_installedLauncherChanges() {
+        const url = "applications:AddedDuringTest.desktop";
+        compare(launcherResolver.launcher(url), "");
+        verify(testEnvironment.setExtraLauncher(true));
+        try {
+            tryVerify(() => launcherResolver.launcher(url) === url);
+            compare(launcherResolver.insert([testLauncherUrls[0]], [url, testLauncherUrls[1], url,
+                "applications:First.desktop", "applications:Second.desktop"], "applications:First.desktop"),
+                [url, "applications:Second.desktop", testLauncherUrls[0]]);
+        } finally {
+            verify(testEnvironment.setExtraLauncher(false));
+        }
+        tryVerify(() => launcherResolver.launcher(url) === "");
+    }
     function test_documentTargetAndDwellCancellation() {
         const drop = createTemporaryObject(dropComponent, test);
         verify(drop.begin(["file:///tmp/document.txt"], Qt.point(40, 40)));
