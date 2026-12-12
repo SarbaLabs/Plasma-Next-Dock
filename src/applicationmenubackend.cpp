@@ -31,6 +31,15 @@ namespace KAStats = KActivities::Stats;
 using namespace KAStats;
 using namespace KAStats::Terms;
 
+// KIO owns the running job. Keep errors visible even after the menu closes.
+static void startMenuJob(KIO::ApplicationLauncherJob *job)
+{
+    auto *delegate = new KNotificationJobUiDelegate;
+    delegate->setAutoErrorHandlingEnabled(true);
+    job->setUiDelegate(delegate);
+    job->start();
+}
+
 QList<QScreen *> ApplicationMenuBackend::screens() const
 {
     return QGuiApplication::screens();
@@ -114,12 +123,8 @@ QVariantList ApplicationMenuBackend::jumpListActions(const QUrl &launcherUrl, QO
             action->setSeparator(true);
         }
 
-        connect(action, &QAction::triggered, this, [serviceAction]() {
-            auto *job = new KIO::ApplicationLauncherJob(serviceAction);
-            auto *delegate = new KNotificationJobUiDelegate;
-            delegate->setAutoErrorHandlingEnabled(true);
-            job->setUiDelegate(delegate);
-            job->start();
+        connect(action, &QAction::triggered, this, [serviceAction] {
+            startMenuJob(new KIO::ApplicationLauncherJob(serviceAction));
         });
 
         actions << QVariant::fromValue<QAction *>(action);
@@ -171,12 +176,8 @@ QVariantList ApplicationMenuBackend::placesActions(const QUrl &launcherUrl, bool
             }
 
             auto *job = new KIO::ApplicationLauncherJob(service);
-            auto *delegate = new KNotificationJobUiDelegate;
-            delegate->setAutoErrorHandlingEnabled(true);
-            job->setUiDelegate(delegate);
-
             job->setUrls({url});
-            job->start();
+            startMenuJob(job);
         });
 
         const QString &groupName = idx.data(KFilePlacesModel::GroupRole).toString();
@@ -363,27 +364,16 @@ void ApplicationMenuBackend::handleRecentDocumentAction() const
         return;
     }
 
-    // prevents using a service file that does not support opening a mime type for a file it created
-    // for instance spectacle
+    // A recent document's creator (e.g. Spectacle) may have no viewer for it.
     const auto mimetype = action->property("mimeType").toString();
-    if (!mimetype.isEmpty() && mimetype != QLatin1String("application/octet-stream")) {
-        if (!service->hasMimeType(mimetype)) {
-            // needs to find the application that supports this mimetype
-            service = KApplicationTrader::preferredService(mimetype);
-
-            if (!service) {
-                // no service found to handle the mimetype
-                return;
-            }
-        }
+    if (!mimetype.isEmpty() && mimetype != QLatin1String("application/octet-stream") && !service->hasMimeType(mimetype)) {
+        service = KApplicationTrader::preferredService(mimetype);
+        if (!service) return;
     }
 
     auto *job = new KIO::ApplicationLauncherJob(service);
-    auto *delegate = new KNotificationJobUiDelegate;
-    delegate->setAutoErrorHandlingEnabled(true);
-    job->setUiDelegate(delegate);
     job->setUrls({url});
-    job->start();
+    startMenuJob(job);
 }
 
 

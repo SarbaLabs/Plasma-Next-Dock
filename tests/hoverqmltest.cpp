@@ -36,7 +36,7 @@
 #include <QUrl>
 #include <QWheelEvent>
 #include <QPointingDevice>
-#include <QQuickItem>
+
 class PreviewFixture : public QStandardItemModel
 {
     Q_OBJECT
@@ -93,7 +93,12 @@ public:
         if (!item || !item->window()) return false;
         QMimeData mime;
         mime.setUrls(urls);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
+        const QPointF p = item->mapToScene(point);
+#else
+        // The minimum Qt version only accepts integral drag positions.
         const QPoint p = item->mapToScene(point).toPoint();
+#endif
         if (phase == 0) {
             QDragEnterEvent event(p, Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
             QCoreApplication::sendEvent(item->window(), &event);

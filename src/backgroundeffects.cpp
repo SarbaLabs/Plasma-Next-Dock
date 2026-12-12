@@ -97,7 +97,7 @@ void BackgroundEffects::apply()
     // Lifecycle restoration must also bypass KWindowSystem's region cache.
     if (m_restore) clear();
     writeEffects(true, region);
-    m_lastRegion = region;
+    m_lastRegion.swap(region);
     m_applied = true; m_restore = false;
     m_window->update(); // Commit changed Wayland state even while stationary.
 }

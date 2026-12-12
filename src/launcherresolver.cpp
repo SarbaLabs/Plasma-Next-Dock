@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "launcherresolver.h"
+#include "icons.h"
 #include "urldrag.h"
 #include "visibleapplications.h"
 #include <KSycoca>
@@ -37,7 +38,7 @@ QIcon LauncherResolver::mosaicIcon(const QStringList &members) const
     QPainter painter(&image);
     for (int i = 0; i < qMin<qsizetype>(4, members.size()); ++i) {
         const QString name = describe(QUrl(members[i])).value("icon").toString();
-        const auto icon = QFileInfo(name).isAbsolute() ? QIcon(name) : QIcon::fromTheme(name, QIcon::fromTheme("application-x-executable"));
+        const auto icon = launcherIcon(name);
         icon.paint(&painter, QRect(i % 2 * 32, i / 2 * 32, 32, 32));
     }
     painter.end();

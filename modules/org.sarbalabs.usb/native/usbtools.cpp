@@ -171,13 +171,11 @@ public:
             // KDE handles unmount-before-eject and reports busy or denied requests.
             if (access == KFilePlacesModel::Accessible || access == KFilePlacesModel::SetupNeeded)
                 places.requestEject(idx);
-        } else if (!mountable && action == "open" && idx.isValid()) {
+        } else if (action == "open" && idx.isValid() && (!mountable || access == KFilePlacesModel::Accessible)) {
             openVolume(places.url(idx));
         } else if (mountable && access == KFilePlacesModel::SetupNeeded && (action == "mount" || action == "open")) {
             if (action == "open") openAfterMount.append(idx);
             places.requestSetup(idx);
-        } else if (access == KFilePlacesModel::Accessible && action == "open") {
-            openVolume(places.url(idx));
         } else if (access == KFilePlacesModel::Accessible && action == "unmount" && places.isTeardownAllowed(idx)) {
             places.requestTeardown(idx);
         } else if (action == "remove" && !state->removal.isEmpty() && !inUse.contains(drive.udi())) {

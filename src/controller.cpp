@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "controller.h"
+#include "icons.h"
 #include <KModifierKeyInfo>
 #include <QMouseEvent>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QPainter>
 #include <QPalette>
-#include <QFileInfo>
 #include <QEnterEvent>
 #include <QtMath>
 
@@ -33,11 +33,7 @@ bool DockController::insideDragRegion(QPointF position, bool includeCurrent) con
 void DockController::showShortcutCursor(const QVariant &decoration, const QString &label)
 {
     QIcon icon = qvariant_cast<QIcon>(decoration);
-    if (icon.isNull()) {
-        const QString name = decoration.toString();
-        icon = QFileInfo(name).isAbsolute() ? QIcon(name) : QIcon::fromTheme(name);
-    }
-    if (icon.isNull()) icon = QIcon::fromTheme(QStringLiteral("application-x-executable"));
+    if (icon.isNull()) icon = launcherIcon(decoration.toString());
     const QFont font = QGuiApplication::font();
     const QFontMetrics metrics(font);
     const QRect badge(8, 32, metrics.horizontalAdvance(label) + 12, metrics.height() + 4);
