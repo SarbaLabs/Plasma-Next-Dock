@@ -5,6 +5,7 @@
 #include <KService>
 #include <QUrl>
 #include <algorithm>
+#include <utility>
 
 static constexpr int nativeRowRole = Qt::UserRole + 65536;
 
@@ -71,11 +72,14 @@ void TaskRows::setTaskModel(QAbstractItemModel *model)
             << connect(model, &QAbstractItemModel::layoutChanged, this, &TaskRows::queueRefresh)
             << connect(model, &QAbstractItemModel::dataChanged, this,
                 [this, stackStateRoles](const QModelIndex &first, const QModelIndex &, const QList<int> &roles) {
-                    // Geometry, hover and badge changes do not change module membership or order.
-                    if (!m_stackByLauncher.isEmpty() && (roles.isEmpty() || std::any_of(roles.begin(), roles.end(),
-                        [&](int role) { return stackStateRoles.contains(role); }))) { queueRefresh(); return; }
-                    if (!first.parent().isValid() && (roles.isEmpty() || std::any_of(roles.begin(), roles.end(),
-                        [this](int role) { return m_candidateRoles.contains(role); }))) queueRefresh();
+                    // A single change can affect both membership and stack state.
+                    // The full update takes precedence, even across queued signals.
+                    const auto affects = [&](const QSet<int> &watched) {
+                        return roles.isEmpty() || std::any_of(roles.cbegin(), roles.cend(),
+                            [&](int role) { return watched.contains(role); });
+                    };
+                    if (!first.parent().isValid() && affects(m_candidateRoles)) queueRefresh();
+                    else if (!m_stackByLauncher.isEmpty() && affects(stackStateRoles)) queueStackRefresh();
                 });
     }
     QSortFilterProxyModel::setSourceModel(model ? &m_join : nullptr);
@@ -90,6 +94,12 @@ bool TaskRows::pinned(const QModelIndex &index) const
 
 void TaskRows::queueRefresh()
 {
+    m_candidatesPending = true;
+    queueStackRefresh();
+}
+
+void TaskRows::queueStackRefresh()
+{
     if (m_pending) return;
     m_pending = true;
     QMetaObject::invokeMethod(this, &TaskRows::refresh, Qt::QueuedConnection);
@@ -98,7 +108,11 @@ void TaskRows::queueRefresh()
 void TaskRows::refresh()
 {
     m_pending = false;
+    const bool updateCandidates = std::exchange(m_candidatesPending, false);
     refreshStacks();
+    // Focus and minimized state update the mosaic without re-sorting unrelated
+    // applications or publishing a new native row for every delegate.
+    if (!updateCandidates) return;
     QHash<QPersistentModelIndex, QString> ids;
     QVariantList candidates;
     bool hasPins = false;

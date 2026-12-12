@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import QtQuick
+import "code/TaskBehavior.js" as Tasks
 import org.kde.taskmanager as TaskManager
 
 Item {
@@ -36,30 +37,36 @@ Item {
             player = null;
             return;
         }
-        const matches = [];
+        let matches = [];
         if (nativeEnabled && audioEnabled && audio && (task.IsWindow || task.IsGroupParent)) {
             let found = task.AppId ? audio.streamsForAppId(task.AppId) : [];
-            const pids = [Number(task.AppPid) || 0];
-            if (task.IsGroupParent && tasksModel) {
-                const parent = tasksModel.makeModelIndex(taskIndex);
-                for (let i = 0; i < tasksModel.rowCount(parent); ++i)
-                    pids.push(Number(tasksModel.data(tasksModel.makeModelIndex(taskIndex, i), TaskManager.AbstractTasksModel.AppPid)) || 0);
-            }
+            // A portal ID is authoritative. Only inspect the native group
+            // when it failed to match, and only once per distinct process.
             if (!found.length) {
-                pids.filter(p => p > 0).forEach(pid => found.push(...audio.streamsForPid(pid)));
+                const pids = new Set([Number(task.AppPid)]);
+                if (task.IsGroupParent && tasksModel) {
+                    const parent = tasksModel.makeModelIndex(taskIndex);
+                    const count = tasksModel.rowCount(parent);
+                    for (let i = 0; i < count; ++i) {
+                        const index = tasksModel.makeModelIndex(taskIndex, i);
+                        pids.add(Number(tasksModel.data(index, TaskManager.AbstractTasksModel.AppPid)));
+                    }
+                }
+                for (const pid of pids) if (pid > 0) found.push(...audio.streamsForPid(pid));
                 if (found.length && task.AppName) audio.registerPidMatch(task.AppName);
                 if (!found.length && task.AppName && !audio.hasPidMatch(task.AppName))
                     found = audio.streamsForAppName(task.AppName);
             }
-            for (const stream of found) if (!matches.includes(stream)) matches.push(stream);
+            matches = found.length > 1 ? [...new Set(found)] : found;
         }
-        streams = matches;
+        if (matches.length !== streams.length || matches.some((stream, i) => stream !== streams[i]))
+            streams = matches;
         player = nativeEnabled && players ? players.playerForLauncherUrl(launcherUrl, Number(task.AppPid) || 0) : null;
     }
     // Owned one-shot queues are cancelled with the delegate/context. A bare
     // callLater closure can outlive its TasksModel delegate's QML context.
-    function schedule() { refreshQueue.restart(); }
-    function scheduleSmart() { smartQueue.restart(); }
+    function schedule() { if (!refreshQueue.running) refreshQueue.start(); }
+    function scheduleSmart() { if (!smartQueue.running) smartQueue.start(); }
     Timer { id: refreshQueue; interval: 0; repeat: false; onTriggered: root.refresh() }
     Timer { id: smartQueue; interval: 0; repeat: false; onTriggered: root.loadSmart() }
     Component.onDestruction: { refreshQueue.stop(); smartQueue.stop(); }
@@ -90,20 +97,22 @@ Item {
     onLauncherEnabledChanged: scheduleSmart()
     Component.onCompleted: { schedule(); scheduleSmart(); }
     Connections {
-        target: root.audio
+        target: root.nativeEnabled && root.audioEnabled ? root.audio : null
         function onStreamsChanged() { root.schedule(); }
     }
     Connections {
-        target: root.tasksModel
+        target: root.nativeEnabled ? root.tasksModel : null
         ignoreUnknownSignals: true
-        function onDataChanged() { root.schedule(); }
+        function onDataChanged(first, last) {
+            if (Tasks.affectsTask(root.tasksModel, root.taskIndex, first, last)) root.schedule();
+        }
         function onRowsInserted() { root.schedule(); }
         function onRowsRemoved() { root.schedule(); }
         function onLayoutChanged() { root.schedule(); }
         function onModelReset() { root.schedule(); }
     }
     Connections {
-        target: root.players
+        target: root.nativeEnabled ? root.players : null
         ignoreUnknownSignals: true
         function onRowsInserted() { root.schedule(); }
         function onRowsRemoved() { root.schedule(); }

@@ -18,7 +18,7 @@ TestCase {
         property var activeTask: ({valid: true, row: 50})
         property int parentRow: 2
         property int reads: 0
-        signal dataChanged()
+        signal dataChanged(var first, var last)
         signal rowsRemoved()
         function parent(index) { return {valid: true, row: parentRow}; }
         function makeModelIndex(parent, child) { return {parent: parent, row: child}; }
@@ -237,7 +237,11 @@ TestCase {
         fakeModel.activeTask = {valid: true, row: 1};
         tryCompare(obj, "activeIndex", 1);
         fakeModel.parentRow = 8;
-        fakeModel.dataChanged();
+        const reads = fakeModel.reads;
+        fakeModel.dataChanged({valid: true, row: 0}, {valid: true, row: 0});
+        wait(20);
+        compare(fakeModel.reads, reads);
+        fakeModel.dataChanged(null, null);
         tryCompare(obj, "activeIndex", -1);
         obj.grouped = false;
         obj.active = true;

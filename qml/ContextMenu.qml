@@ -34,7 +34,7 @@ Item {
     readonly property string domain: "plasma_applet_org.kde.plasma.taskmanager"
     TaskManager.VirtualDesktopInfo { id: desktops }
     TaskManager.ActivityInfo { id: activities }
-    Mpris.Mpris2Model { id: players }
+    property var players: null
     TextMetrics {
         id: actionMetrics
         font: Kirigami.Theme.defaultFont
@@ -285,7 +285,7 @@ Item {
     }
     function addMedia(menu) {
         if ((get("WinIdList") || []).length > 1) return;
-        const player = players.playerForLauncherUrl(launcherUrl, get("AppPid") || 0);
+        const player = players?.playerForLauncherUrl(launcherUrl, get("AppPid") || 0);
         if (!player || !player.canControl) return;
         separator(menu);
         add(menu, kde("Play previous track", "Previous Track"), "media-skip-backward", () => player.Previous(), player.canGoPrevious);

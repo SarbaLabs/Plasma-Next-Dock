@@ -11,6 +11,7 @@ import "code/TaskBehavior.js" as Behavior
 Item {
     id: root
     readonly property QtObject presentationTasks: dockOptions.demo ? null : taskSource.item?.tasks ?? null
+    // Media previews and the native context menu observe the same players.
     Mpris.Mpris2Model { id: statusPlayers }
     Loader {
         id: audioService
@@ -913,8 +914,8 @@ Item {
                                 taskIndex: slot.nativeIndex
                                 tasksModel: dockOptions.demo ? null : taskSource.item.tasks
                                 audio: audioService.item
-                                players: statusPlayers
-                                nativeEnabled: !dockOptions.demo && !slot.entry
+                                players: dockOptions.showMediaControls !== false ? statusPlayers : null
+                                nativeEnabled: !dockOptions.demo && !slot.entry && !slot.separator && !slot.stack
                                 audioEnabled: dockOptions.showAudioIndicator !== false || dockOptions.showMediaControls !== false || contextMenu.audioTarget === taskStatus
                                 launcherEnabled: dockOptions.showBadges !== false || dockOptions.showProgress !== false
                             }
@@ -1385,6 +1386,7 @@ Item {
         launcherPopup: modulePopup.item
         onConfigureModuleRequested: (module, appearance) => moduleSettingsWindow.open(module, appearance)
         id: contextMenu
+        players: statusPlayers
         objectName: "dockMenu"
         onOpenedChanged: root.refreshHover()
         onTestBounceRequested: row => {

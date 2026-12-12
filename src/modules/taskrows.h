@@ -36,6 +36,7 @@ private:
     bool lessThan(const QModelIndex &left, const QModelIndex &right) const override;
     bool pinned(const QModelIndex &index) const;
     void queueRefresh();
+    void queueStackRefresh();
     void refresh();
     void applyEntries();
     QString keyFor(const QModelIndex &source) const;
@@ -67,4 +68,5 @@ private:
     void refreshStacks();
     bool m_hasPins = false;
     bool m_pending = false;
+    bool m_candidatesPending = false;
 };

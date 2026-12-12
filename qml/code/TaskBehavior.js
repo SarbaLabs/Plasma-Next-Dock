@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 .pragma library
 
+// TasksModel sends a range of siblings. A child belongs to its group's
+// top-level row. Missing indexes mean the model has not narrowed the update.
+function affectsTask(model, row, first, last) {
+    if (!first?.valid || !last?.valid) return true;
+    const parent = model.parent(first);
+    return parent?.valid ? parent.row === row : first.row <= row && row <= last.row;
+}
+
 function cycle(model, row, direction, skipMinimized, roles) {
     const parent = model.makeModelIndex(row);
     if (!parent.valid) return false;
