@@ -84,6 +84,12 @@ private Q_SLOTS:
         MenuTarget target;
         target.bind(&model, 1);
         QCOMPARE(target.data("display").toString(), QString("Second"));
+        QSignalSpy updates(&target, &MenuTarget::changed);
+        model.item(0)->setText("Another task");
+        QCOMPARE(updates.count(), 0);
+        model.item(1)->setText("Second (new)");
+        QCOMPARE(updates.count(), 1);
+        model.item(1)->setText("Second");
         model.removeRow(0);
         QCOMPARE(target.index().row(), 0);
         QCOMPARE(target.data("display").toString(), QString("Second"));

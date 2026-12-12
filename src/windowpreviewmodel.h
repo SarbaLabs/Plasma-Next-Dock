@@ -31,6 +31,7 @@ private:
     void refresh();
     void schedule();
     void request(int row, const char *method);
+    QHash<QByteArray, int> m_roles;
     QPointer<QAbstractItemModel> m_source;
     QPersistentModelIndex m_target;
     QList<QPersistentModelIndex> m_windows;

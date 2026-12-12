@@ -22,6 +22,7 @@ Q_SIGNALS:
     void invalidated();
 private:
     void refresh();
+    QHash<QByteArray, int> m_roles;
     QPointer<QAbstractItemModel> m_model;
     QPersistentModelIndex m_index;
 };

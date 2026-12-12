@@ -60,6 +60,20 @@ private Q_SLOTS:
         QTRY_COMPARE(effect.requests.size(), 3);
         QVERIFY(effect.requests.last().isEmpty());
     }
+    void ignoreOtherWindows() {
+        TaskFixture source;
+        source.appendRow(TaskFixture::window("First"));
+        source.appendRow(TaskFixture::window("Second"));
+        WindowPreviewModel preview;
+        preview.select(&source, 0);
+        QSignalSpy updates(&preview, &QAbstractItemModel::dataChanged);
+        source.item(1)->setText("Unrelated");
+        QCoreApplication::processEvents();
+        QCOMPARE(updates.count(), 0);
+        source.item(0)->setText("Updated");
+        QTRY_COMPARE(updates.count(), 1);
+        QCOMPARE(preview.data(preview.index(0), WindowPreviewModel::Title).toString(), "Updated");
+    }
     void groupSelectionAndActions() {
         TaskFixture source;
         auto *group = new QStandardItem("Application"); group->setData(true, TaskFixture::IsGroup);
