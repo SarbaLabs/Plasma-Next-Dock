@@ -134,7 +134,7 @@ QQuickItem *DockHost::keyboardMenuSurface(bool documentDrag)
 }
 void DockHost::update(bool settingsOpen)
 {
-    auto options = m_settings->values(); options["demo"] = m_demo;
+    const auto options = m_settings->values();
     // Opening or closing settings changes visibility policy even when all
     // drawing options are identical. Keep the existing QML bindings intact.
     if (options != m_options) {
@@ -145,7 +145,9 @@ void DockHost::update(bool settingsOpen)
             m_modules.configure(options.value("enabledModules").toStringList(), options.value("moduleSettings").toMap());
         }
         m_options = options;
-        m_view.rootContext()->setContextProperty("dockOptions", options);
+        auto viewOptions = options;
+        viewOptions.insert("demo", m_demo);
+        m_view.rootContext()->setContextProperty("dockOptions", viewOptions);
         m_backgroundEffects.configure(options);
     }
     const auto mode = static_cast<DockGeometry::Visibility>(options["visibilityMode"].toInt());
