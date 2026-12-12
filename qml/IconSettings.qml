@@ -20,19 +20,14 @@ Controls.ScrollView {
         iconTint.role = v.iconTintRole;
         iconTint.fixedColor = v.iconTintColor;
         tintSaturation.value = v.iconTintSaturation;
-        iconShadowX.value = v.iconShadowX;
-        iconShadowY.value = v.iconShadowY;
-        iconShadowColor.role = v.iconShadowRole;
-        iconShadowColor.fixedColor = v.iconShadowColor;
-        iconShadowStrength.value = v.iconShadowStrength;
-        iconShadowSize.value = v.iconShadowSize;
+        shadow.load(v);
         iconSpacing.value = v.iconSpacing;
         iconHover.checked = v.iconHoverHighlight;
     }
 
     // Return only this page's keys so applying a draft preserves unrelated profile changes.
     function draft() {
-        return {
+        return Object.assign(shadow.draft(), {
             iconHoverHighlight: iconHover.checked,
             grayscaleIcons: iconColors.currentIndex === 1,
             tintIcons: tintIcons.checked,
@@ -41,17 +36,11 @@ Controls.ScrollView {
             iconTintSaturation: tintSaturation.value,
             iconSize: iconSize.value,
             zoom: zoom.value / 100,
-            iconShadowX: iconShadowX.value,
-            iconShadowY: iconShadowY.value,
-            iconShadowRole: iconShadowColor.role,
-            iconShadowColor: iconShadowColor.fixedColor.toString(),
-            iconShadowStrength: iconShadowStrength.value,
-            iconShadowSize: iconShadowSize.value,
             iconSpacing: iconSpacing.value,
             hoverDuration: 140 - hoverSpeed.value,
             blastRadius: blastRadius.value,
             hoverLift: hoverLift.value
-        };
+        });
     }
 
     contentWidth: availableWidth
@@ -59,6 +48,7 @@ Controls.ScrollView {
         width: parent.width
         spacing: Kirigami.Units.largeSpacing
         SettingsForm {
+            id: mainForm
             Layout.fillWidth: true
             Controls.SpinBox { id: iconSize; objectName: "iconSizeControl"; Kirigami.FormData.label: i18n("Icon size (px):"); from: 24; to: 96; editable: true }
             Controls.SpinBox { id: iconSpacing; objectName: "iconSpacingControl"; Kirigami.FormData.label: i18n("Space between icons (px):"); from: 0; to: 64; editable: true }
@@ -97,24 +87,15 @@ Controls.ScrollView {
                 Kirigami.FormData.label: i18n("Tint saturation (%):")
                 from: 0; to: 100; editable: true
             }
-            Kirigami.Separator { Kirigami.FormData.isSection: true; Kirigami.FormData.label: i18n("Drop shadow") }
-            ColorSetting {
-                id: iconShadowColor; objectName: "iconShadowColorControl"; paletteSource: page.paletteSource; defaultColor: page.paletteSource.shadowColor
-                Kirigami.FormData.label: i18n("Color:")
-            }
-            Controls.SpinBox {
-                id: iconShadowStrength; objectName: "iconShadowStrengthControl"; from: 0; to: 100; editable: true
-                Kirigami.FormData.label: i18n("Strength (%):")
-            }
-            Controls.SpinBox {
-                id: iconShadowSize; objectName: "iconShadowSizeControl"; from: 0; to: 32; editable: true
-                Kirigami.FormData.label: i18n("Size (px):")
-            }
-            RowLayout {
-                Kirigami.FormData.label: i18n("Offset (px):")
-                Measure { id: iconShadowX; objectName: "iconShadowXControl"; caption: "X"; from: -32; to: 32 }
-                Measure { id: iconShadowY; objectName: "iconShadowYControl"; caption: "Y"; from: -32; to: 32 }
-            }
+        }
+        ShadowSettings {
+            id: shadow
+            prefix: "iconShadow"
+            paletteSource: page.paletteSource
+            twinFormLayouts: [mainForm]
+        }
+        SettingsForm {
+            twinFormLayouts: [mainForm]
             Kirigami.Separator { Kirigami.FormData.isSection: true; Kirigami.FormData.label: i18n("Pointer effects") }
             Controls.CheckBox { id: iconHover; text: i18n("Highlight icons on hover") }
             Kirigami.Separator { Kirigami.FormData.isSection: true; Kirigami.FormData.label: i18n("Icon bounce") }

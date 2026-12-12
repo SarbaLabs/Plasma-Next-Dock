@@ -15,12 +15,7 @@ Controls.ScrollView {
         layoutMode.currentIndex = v.freeLayout ? 1 : 0;
         thickness.value = v.capsuleThickness;
         iconOffset.value = v.iconOffset;
-        dockShadowX.value = v.dockShadowX;
-        dockShadowY.value = v.dockShadowY;
-        dockShadowColor.role = v.dockShadowRole;
-        dockShadowColor.fixedColor = v.dockShadowColor;
-        dockShadowStrength.value = v.dockShadowStrength;
-        dockShadowSize.value = v.dockShadowSize;
+        shadow.load(v);
         glow.checked = v.glow;
         glowRadius.value = v.glowRadius;
         glowIntensity.value = v.glowIntensity;
@@ -54,7 +49,7 @@ Controls.ScrollView {
 
     // Return only this page's keys so applying a draft preserves unrelated profile changes.
     function draft() {
-        return {
+        return Object.assign(shadow.draft(), {
             freeLayout: layoutMode.currentIndex === 1,
             capsuleThickness: thickness.value,
             iconOffset: iconOffset.value,
@@ -68,12 +63,6 @@ Controls.ScrollView {
             borderRole: outline.role,
             borderColor: outline.fixedColor.toString(),
             borderOpacity: borderOpacity.value / 100,
-            dockShadowX: dockShadowX.value,
-            dockShadowY: dockShadowY.value,
-            dockShadowRole: dockShadowColor.role,
-            dockShadowColor: dockShadowColor.fixedColor.toString(),
-            dockShadowStrength: dockShadowStrength.value,
-            dockShadowSize: dockShadowSize.value,
             backgroundRole: fill.role,
             backgroundColor: fill.fixedColor.toString(),
             gradientTopRole: upper.role,
@@ -93,7 +82,7 @@ Controls.ScrollView {
             glowRadius: glowRadius.value,
             glowIntensity: glowIntensity.value,
             glowOpacity: glowOpacity.value
-        };
+        });
     }
 
     contentWidth: availableWidth
@@ -101,6 +90,7 @@ Controls.ScrollView {
         width: parent.width
         spacing: Kirigami.Units.largeSpacing
         SettingsForm {
+            id: mainForm
             Layout.fillWidth: true
             Controls.ComboBox {
                 id: layoutMode
@@ -252,24 +242,15 @@ Controls.ScrollView {
                     from: 0; to: 64
                 }
             }
-            Kirigami.Separator { Kirigami.FormData.isSection: true; Kirigami.FormData.label: i18n("Drop shadow") }
-            ColorSetting {
-                id: dockShadowColor; objectName: "dockShadowColorControl"; paletteSource: page.paletteSource; defaultColor: page.paletteSource.shadowColor
-                Kirigami.FormData.label: i18n("Color:")
-            }
-            Controls.SpinBox {
-                id: dockShadowStrength; objectName: "dockShadowStrengthControl"; from: 0; to: 100; editable: true
-                Kirigami.FormData.label: i18n("Strength (%):")
-            }
-            Controls.SpinBox {
-                id: dockShadowSize; objectName: "dockShadowSizeControl"; from: 0; to: 32; editable: true
-                Kirigami.FormData.label: i18n("Size (px):")
-            }
-            RowLayout {
-                Kirigami.FormData.label: i18n("Offset (px):")
-                Measure { id: dockShadowX; objectName: "dockShadowXControl"; caption: "X"; from: -32; to: 32 }
-                Measure { id: dockShadowY; objectName: "dockShadowYControl"; caption: "Y"; from: -32; to: 32 }
-            }
+        }
+        ShadowSettings {
+            id: shadow
+            prefix: "dockShadow"
+            paletteSource: page.paletteSource
+            twinFormLayouts: [mainForm]
+        }
+        SettingsForm {
+            twinFormLayouts: [mainForm]
             Kirigami.Separator { Kirigami.FormData.isSection: true; Kirigami.FormData.label: i18n("Hover glow") }
             Controls.CheckBox { id: glow; objectName: "glowControl"; text: i18n("Enable hover glow") }
             Controls.SpinBox {

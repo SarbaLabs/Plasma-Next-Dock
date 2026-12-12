@@ -72,7 +72,7 @@ set(DOCK_QML_FILES
     qml/DockIndicators.qml qml/CustomIndicators.qml qml/NativeTaskIndicator.qml
     qml/GroupExpanderOverlay.qml qml/IndicatorTaskState.qml qml/SeparatorMark.qml
     qml/Settings.qml qml/SettingsForm.qml qml/Measure.qml qml/ColorSetting.qml
-    qml/AppearanceSettings.qml qml/IconSettings.qml qml/IndicatorsSettings.qml qml/BehaviorSettings.qml
+    qml/AppearanceSettings.qml qml/IconSettings.qml qml/ShadowSettings.qml qml/IndicatorsSettings.qml qml/BehaviorSettings.qml
     qml/ApplicationsSettings.qml qml/ApplicationChooser.qml
     qml/ModulesSettings.qml qml/ModuleSettingsHost.qml qml/ModuleAppearanceSettings.qml qml/SeparatorSettings.qml
     qml/code/AdaptiveLayout.js qml/code/TaskBehavior.js qml/code/IndicatorLogic.js qml/code/SeparatorGeometry.js)
