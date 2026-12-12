@@ -1908,3 +1908,102 @@ Unmodified folder drops now offer a choice of transfer. On CachyOS, Copy Here co
 - The pointer tests hold a dragged mosaic over another launcher for longer than the grouping dwell, then release in the insertion gap or outside after the unpin delay. The menu test right-clicks the Internet category with its installed launcher inside the Browsers subcategory.
 - On CachyOS with Qt 6.12.1, an isolated profile on the live Plasma Wayland desktop displayed four thumbnails for a five-member group. Dragging moved the mosaic past another pin. The native context menu ungrouped all five in their saved order. Dragging a newly formed stack outside and releasing after the delay removed both its pins.
 - On Debian 13 with Qt 6.8.2, the complete CTest suite passed. Separate Qt Quick pointer tests using the desktop Wayland platform passed for category right-click, moving the entire mosaic and dragging it out to unpin all members.
+
+## Runtime and code consolidation
+
+On 13 December 2026, the reference desktops were CachyOS with Plasma 6.8.4
+and Qt 6.12.1, and Debian 13 with Plasma 6.3.6 and Qt 6.8.2. Both used
+`RelWithDebInfo`. The starting point was `b218042`.
+
+### Before and after
+
+The table reports median elapsed **milliseconds per batch** across seven warm
+runs with the offscreen platform and the Qt Quick software renderer. Pointer
+tests use a magnification radius of eight. They measure synchronous processing
+of synthetic pointer positions, excluding rendering, frame rate and GPU utilization.
+The sum of the resulting pointer indices matched the baseline for every path.
+The installed-launcher index is warm during classification and insertion.
+Profile changes use the test fixture's in-memory settings.
+
+| Work per batch | CachyOS before | After | Debian before | After |
+| --- | ---: | ---: | ---: | ---: |
+| 2,000 pointer updates, 12 horizontal icons | 51 | 12 | 64 | 13 |
+| 2,000 pointer updates, 60 horizontal icons | 463 | 27 | 608 | 25 |
+| 2,000 pointer updates, 60 vertical icons | 454 | 27 | 543 | 25 |
+| 500 classifications of four local documents | 1,164 | 7 | 1,879 | 9 |
+| 1,000 insertions into a 16-entry launcher list | 2,579 | 24 | 3,314 | 28 |
+| 500 alternating icon-size updates | 60 | 29 | 55 | 26 |
+| 10,000 identical geometry updates | 73 | 21 | 84 | 29 |
+| 10,000 changing geometry updates | 88 | 84 | 104 | 102 |
+
+The changing-geometry control still builds the shape. Its small timing difference
+is within the range where machine load matters.
+
+Memory samples use a separate demo process, isolated XDG directories and a
+private D-Bus session. Each sample reads `/proc/PID/smaps_rollup` two seconds
+after launch. The table shows the median of five launches after one warm-up,
+in KiB. `Private_Dirty` counts private modified pages. PSS also accounts for
+the process's share of shared mappings.
+
+| Demo scenario | CachyOS before | After | Debian before | After |
+| --- | ---: | ---: | ---: | ---: |
+| Before first configuration, Private_Dirty | 45,060 | 22,492 | 41,976 | 26,012 |
+| Before first configuration, PSS | 61,499 | 38,240 | 88,123 | 70,110 |
+| Settings shown at startup, Private_Dirty | 50,960 | 49,984 | 47,968 | 48,256 |
+| Settings shown at startup, PSS | 67,308 | 67,509 | 73,256 | 73,606 |
+
+The large memory saving applies before the first configuration request.
+Afterward the engine stays loaded for reopening. With settings shown, PSS
+increased by 201 KiB and 350 KiB in these samples. Shared mappings vary with
+other processes. Compare the two builds within each scenario.
+
+### Reproducing the measurements
+
+Build both revisions in separate directories with tests enabled. Run the same
+benchmark files against each build. Keep the current benchmark directory when
+checking a revision that predates it. From each checkout, adjust `bench` to
+point to that directory and run the commands with an idle desktop.
+
+```sh
+bench="$PWD/tests/benchmarks"
+export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
+dbus-run-session --config-file=tests/status/session.conf -- \
+    build/hoverqmltest -input "$bench"
+dbus-run-session --config-file=tests/status/session.conf -- \
+    python3 "$bench/memory.py" build/plasma-next-dock
+dbus-run-session --config-file=tests/status/session.conf -- \
+    python3 "$bench/memory.py" build/plasma-next-dock --settings
+```
+
+These are optional diagnostics. CTest checks behavior independently of timing.
+
+### Review and regression evidence
+
+The review covered all 27 production C++ translation units with selected
+clang-tidy checks. Before removing QML code, the review checked resource
+manifests, module metadata, dynamic loaders, native context properties,
+invocations by name and shader bindings. For example, `softness` is a sampler
+in `exteriorshadow.frag` and `modelChanges` owns a live Connections object.
+Both look unused to a text-only reference count.
+
+- All 19 CTest entries passed on both systems, including profile migrations,
+  launcher installation and removal observed through KSycoca, stack indicators, application
+  menus, independent shadow values and narrow and wide form alignment.
+  Both staged installs found five modules. Each Qt toolchain compiled all
+  81 QML files. Gettext matched all 340 project messages to French translations.
+- The software renderer skipped the shader-dependent exterior shadow test.
+  It passed on both real Wayland sessions with OpenGL, along with the settings
+  alignment, whole-stack move and removal, and independent scrolling tests.
+  These tests use temporary task and settings fixtures. The Debian form test
+  logged a Kirigami Fusion style fallback.
+- On each desktop, Wayland traces of four demo launches showed creation and
+  destruction of the screen-edge object with the correct edge ID. This checks
+  protocol lifecycle. Physical recall on every edge and hotplug remain manual
+  checks. CachyOS linked KWayland and loaded KWorkspace session management.
+  Debian exercised the Qt surface and legacy Plasma session fallbacks.
+  No power, logout or physical device operation was invoked.
+- On the installed CachyOS desktop, hovering an application, opening its native
+  menu, showing settings, checking both shadow sections and reopening settings
+  from a module menu worked. The applications menu displayed its power actions.
+  Both installed services ran the binaries that passed the tests and both
+  existing profile files kept their original checksums.

@@ -1,21 +1,21 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Sample a fresh offscreen demo on Linux. Run under the isolated test bus."""
 
+import argparse
 import os
 from pathlib import Path
 import statistics
 import subprocess
-import sys
 import tempfile
 import time
 
 
-def sample(binary, root):
+def sample(command, root):
     # Never use the desktop's configuration or count the build/test process.
     env = dict(os.environ, XDG_CONFIG_HOME=str(root / "config"),
                XDG_DATA_HOME=str(root / "data"), XDG_CACHE_HOME=str(root / "cache"),
                QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")
-    with subprocess.Popen([binary, "--demo"], env=env) as dock:
+    with subprocess.Popen(command, env=env) as dock:
         try:
             time.sleep(2)
             if dock.poll() is not None:
@@ -32,10 +32,15 @@ def sample(binary, root):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit("Usage: python3 memory.py PATH-TO-DOCK")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("binary")
+    parser.add_argument("--settings", action="store_true", help="also load and show the settings window")
+    args = parser.parse_args()
+    command = [args.binary, "--demo"]
+    if args.settings:
+        command.append("--settings")
     with tempfile.TemporaryDirectory() as temp:
-        samples = [sample(sys.argv[1], Path(temp)) for _ in range(6)]
+        samples = [sample(command, Path(temp)) for _ in range(6)]
         # Discard the cold run, including the first XDG cache population.
         for key in samples[0]:
             values = [s[key] for s in samples[1:]]

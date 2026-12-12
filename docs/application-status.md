@@ -20,9 +20,12 @@ be checked after Plasma upgrades. No component implementation or theme is bundle
 except the attributed audio-model adapter. Missing status modules cannot replace
 or alter the native menus, indicators, geometry or effect owner.
 
-Model notifications coalesce refreshes with Qt.callLater. There is one audio model
-and one status MPRIS model for the dock, no timer and no frame-driven matching.
-The audio model unloads when both audio display and preview media controls are off.
+Delegate-owned one-shot timers coalesce model notifications and stop when the
+delegate is destroyed. The native context menu
+and preview controls share one MPRIS model per dock. A portal ID match avoids
+scanning the window group. Otherwise each distinct process is checked once.
+The audio model unloads when audio display and preview media controls are off
+and a context menu no longer needs its audio target.
 SmartLauncher objects exist only while counters or progress are enabled and are
 replaced on launcher identity changes. Thumbnail capture remains visible-card-only.
 
