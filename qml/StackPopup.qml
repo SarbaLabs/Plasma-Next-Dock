@@ -91,7 +91,6 @@ Item {
     property bool unpinArmed: false
     property var movingIcon
     Timer {
-        id: unpinDelay
         interval: 1000
         running: !!panel.moving && panel.destination === "outside"
         onTriggered: {

@@ -122,7 +122,6 @@ QtObject {
         onObjectRemoved: (index, object) => pulseAudio.streamsChanged()
     }
 
-    readonly property int minimalVolume: PlasmaPa.PulseAudio.MinimalVolume
     readonly property int normalVolume: PlasmaPa.PulseAudio.NormalVolume
 }
 

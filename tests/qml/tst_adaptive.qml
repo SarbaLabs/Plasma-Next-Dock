@@ -420,8 +420,8 @@ TestCase {
             testEnvironment.behaviorOptions(changes);
             tasks.setProperty(0, "dockZone", -1);
             tasks.setProperty(original - 1, "dockZone", 1);
-            tryCompare(root, "leadingCount", 1);
-            tryCompare(root, "trailingCount", 1);
+            tryCompare(findChild(root, "task0"), "zone", -1);
+            tryCompare(findChild(root, "task" + (original - 1)), "zone", 1);
             const first = findChild(root, "task0");
             const center = findChild(root, "task2");
             const last = findChild(root, "task" + (original - 1));
@@ -489,7 +489,8 @@ TestCase {
             tasks.setProperty(0, "dockZone", -1);
             tasks.setProperty(3, "dockZone", 1);
             tasks.setProperty(4, "dockZone", 1);
-            tryCompare(root, "trailingCount", 2);
+            tryCompare(findChild(root, "task3"), "zone", 1);
+            tryCompare(findChild(root, "task4"), "zone", 1);
             tasks.move(3, 4, 1);
             wait(50);
             const gap = ((dockOptions.iconSpacing ?? 10) + 6) * root.fitScale;
@@ -499,7 +500,8 @@ TestCase {
             // the task model reconciles launcher order without changing its size.
             tasks.move(3, 1, 1);
             tasks.setProperty(1, "dockZone", 0);
-            tryCompare(root, "trailingCount", 1);
+            tryCompare(findChild(root, "task1"), "zone", 0);
+            tryCompare(findChild(root, "task4"), "zone", 1);
             const replacement = Object.assign({}, tasks.get(4));
             tasks.remove(4);
             tasks.append(replacement);
@@ -597,6 +599,13 @@ TestCase {
                         const point = pane.mapToItem(root, pane.width / 2, pane.height / 2);
                         testEnvironment.wheel(root, point, Qt.point(0, -120), true, false);
                         compare(pane.contentX, 60);
+                        // Hit testing uses the scrolled, rotated layout snapshot.
+                        // Cross-check it against the actual icon transform.
+                        root.updatePointer(point);
+                        const hovered = root.pointerTask;
+                        verify(hovered && hovered.scrollPane === pane);
+                        const center = hovered.mapToItem(pane, hovered.size / 2, 0).x;
+                        verify(Math.abs(center - pane.width / 2) <= (hovered.size + 10) / 2 + 0.01);
                         compare(windows.contentX, pane === pins ? 0 : 60);
                         compare(pins.contentX, 60);
                         compare(trash.mapToItem(root, 0, 0), fixed);

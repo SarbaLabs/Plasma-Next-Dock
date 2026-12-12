@@ -54,12 +54,19 @@ endif()
 qt6_generate_wayland_protocol_client_sources(plasma-next-dock ${wayland_codegen_options} FILES
     ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-screen-edge-v1.xml)
 set(DOCK_QML_FILES
-    qml/LauncherStacks.qml qml/StackPopup.qml qml/StackMosaic.qml qml/ModulePopup.qml qml/ModulesSettings.qml qml/SeparatorSettings.qml qml/SeparatorMark.qml qml/code/SeparatorGeometry.js qml/ModuleAppearanceSettings.qml qml/ModuleSettingsHost.qml qml/ApplicationsSettings.qml qml/ApplicationChooser.qml qml/ExternalDrop.qml
+    qml/Main.qml qml/LiveTasks.qml qml/DemoTasks.qml qml/MinimizeTargets.qml
+    qml/ContextMenu.qml qml/TaskPreview.qml qml/WindowThumbnail.qml
+    qml/ExternalDrop.qml qml/LauncherStacks.qml qml/StackPopup.qml qml/StackMosaic.qml qml/ModulePopup.qml
     qml/TaskIconArtwork.qml qml/TaskBounce.qml qml/HoverAnimation.qml
-    qml/BehaviorSettings.qml qml/code/TaskBehavior.js
     qml/TaskStatus.qml qml/StatusOverlay.qml qml/MediaControls.qml qml/AudioService.qml
-    qml/SettingsForm.qml qml/Measure.qml qml/DockPalette.qml qml/ColorSetting.qml qml/CapsuleBackground.qml qml/DockIndicators.qml qml/IndicatorsSettings.qml qml/CustomIndicators.qml qml/NativeTaskIndicator.qml qml/GroupExpanderOverlay.qml qml/IndicatorTaskState.qml qml/code/IndicatorLogic.js
-    qml/TaskPreview.qml qml/WindowThumbnail.qml qml/ContextMenu.qml qml/AppearanceSettings.qml qml/IconSettings.qml qml/Settings.qml qml/Main.qml qml/LiveTasks.qml qml/DemoTasks.qml qml/CapsuleShadow.qml qml/CapsuleGlow.qml qml/code/CapsuleGeometry.js qml/code/AdaptiveLayout.js)
+    qml/DockPalette.qml qml/CapsuleBackground.qml qml/CapsuleShadow.qml qml/CapsuleGlow.qml
+    qml/DockIndicators.qml qml/CustomIndicators.qml qml/NativeTaskIndicator.qml
+    qml/GroupExpanderOverlay.qml qml/IndicatorTaskState.qml qml/SeparatorMark.qml
+    qml/Settings.qml qml/SettingsForm.qml qml/Measure.qml qml/ColorSetting.qml
+    qml/AppearanceSettings.qml qml/IconSettings.qml qml/IndicatorsSettings.qml qml/BehaviorSettings.qml
+    qml/ApplicationsSettings.qml qml/ApplicationChooser.qml
+    qml/ModulesSettings.qml qml/ModuleSettingsHost.qml qml/ModuleAppearanceSettings.qml qml/SeparatorSettings.qml
+    qml/code/AdaptiveLayout.js qml/code/TaskBehavior.js qml/code/IndicatorLogic.js qml/code/SeparatorGeometry.js)
 qt_add_resources(plasma-next-dock dockqml PREFIX / BASE "${CMAKE_CURRENT_SOURCE_DIR}" FILES ${DOCK_QML_FILES})
 install(DIRECTORY modules/org.sarbalabs.unpinned DESTINATION ${CMAKE_INSTALL_DATADIR}/plasma-next-dock/modules)
 add_subdirectory(modules/org.sarbalabs.folders)

@@ -68,8 +68,7 @@ function metrics(count, preferred, zoom, available, crossAvailable, gap, iconSpa
     const animationDepth = preferred * zoom + hoverLift + bounceHeight;
     const crossDepth = animationDepth + (freeThickness ? 0 : 2 * crossPadding) + 4;
     const origin = freeThickness ? freeEdge : gap;
-    const crossScale = Math.min(1, (crossAvailable - origin) / crossDepth);
-    const scale = crossScale;
+    const scale = Math.min(1, (crossAvailable - origin) / crossDepth);
     const thickness = freeThickness ? Math.min(crossAvailable - gap, freeThickness * scale)
                                     : (preferred + 2 * crossPadding) * scale;
     return { scale: scale, base: preferred * scale, restingLength: resting * scale,
@@ -141,7 +140,7 @@ function packBlocks(items, length, padding, spacing, zoneGap, extended, alignmen
                 apps[item.block] = current;
         }
         if (current.count++) current.natural += spacing;
-        if (item.row >= 0) positions[item.row] = {group: current, offset: current.natural};
+        if (item.row >= 0) positions[item.row] = {group: current, offset: current.natural, width: item.width, separator: item.separator};
         current.natural += item.width;
     }
     let remaining = length - 2 * padding;
