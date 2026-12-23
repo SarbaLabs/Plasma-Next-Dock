@@ -85,3 +85,6 @@ paths remain covered. See [architecture](architecture.md#components) and
 
 The [isolated installation test](testing.md#isolated-installation-and-removal)
 covers the Meta relay and leaves third-party modules intact on removal.
+
+[Profile write failures](testing.md#profile-write-failures) now leave saved
+docks and native launcher order intact.

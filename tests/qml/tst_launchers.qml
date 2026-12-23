@@ -5,6 +5,22 @@ import org.kde.taskmanager as TaskManager
 TestCase {
     name: "NativeLaunchers"
     when: windowShown
+    function test_rejectedLauncherEdit() {
+        const [a,b] = testLauncherUrls;
+        const saved = {values: {launchers:[a], taskSort:0}, saveLaunchers: urls => false};
+        const live = createTemporaryObject(Qt.createComponent("qrc:/qml/LiveTasks.qml"), this, {settings:saved});
+        tryCompare(live.tasks, "launcherList", [a]);
+        verify(!live.togglePinned(a));
+        compare(live.tasks.launcherList, [a]);
+        verify(!live.togglePinned(b));
+        compare(live.tasks.launcherPosition(b), -1);
+        verify(!live.insertLaunchers([b], a));
+        compare(live.tasks.launcherList, [a]);
+        live.tasks.launcherList = [b,a];
+        verify(!live.finishMove());
+        compare(live.tasks.launcherList, [a]);
+        compare(live.tasks.sortMode, TaskManager.TasksModel.SortManual);
+    }
     function test_extractAndUnpinGroupAnchor() {
         const saved = JSON.parse(JSON.stringify(dockSettings.values));
         const component = Qt.createComponent("qrc:/qml/LauncherStacks.qml");

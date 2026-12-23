@@ -31,7 +31,7 @@ find_package(PlasmaWaylandProtocols REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(WaylandClient REQUIRED IMPORTED_TARGET wayland-client)
 add_library(dockcore STATIC
-    src/dockprofiles.cpp src/settings.cpp src/launcherresolver.cpp
+    src/dockprofiles.cpp src/settings.cpp src/settingsfile.cpp src/launcherresolver.cpp
     src/modules/modulecatalog.cpp src/modules/modulemanager.cpp src/modules/taskrows.cpp
     src/controller.cpp src/controllerpopup.cpp src/popupanchor.cpp src/layersurfaceposition.cpp
     src/geometry.cpp src/capsulegeometry.cpp src/backgroundeffects.cpp
