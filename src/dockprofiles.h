@@ -28,7 +28,6 @@ Q_SIGNALS:
     void profileChanged();
 private:
     DockSettings *create(const QString &id);
-    bool storeIds(const QStringList &ids);
     bool occupied(const QString &screen, int edge, DockSettings *except) const;
     const QString m_file;
     const bool m_persistent;

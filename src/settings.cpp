@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "settings.h"
+#include "settingsfile.h"
 #include <KLocalizedString>
 #include <QUrl>
 #include <QDir>
@@ -10,15 +11,15 @@
 #include <algorithm>
 
 DockSettings::DockSettings(const QString &file, bool persistent, QObject *parent, const QString &loginTemplate, const QString &group)
-    : QObject(parent), m_store(file, QSettings::IniFormat), m_persistent(persistent),
+    : QObject(parent), m_file(file), m_group(group), m_persistent(persistent),
       m_loginTemplate(loginTemplate),
       m_loginEntry(QFileInfo(file).dir().filePath("autostart/org.sarbalabs.PlasmaNextDock.desktop"))
 {
-    if (!group.isEmpty()) m_store.beginGroup(group);
     QVariantMap saved;
     if (persistent) {
+        const auto values = SettingsFile::read(file, group);
         for (auto it = defaults().cbegin(); it != defaults().cend(); ++it)
-            if (m_store.contains(it.key())) saved.insert(it.key(), m_store.value(it.key()));
+            if (values.contains(it.key())) saved.insert(it.key(), values.value(it.key()));
     }
     // Profiles from API 1 already have an enabledModules list, often empty.
     // Add the previously built-in task block once, preserving third-party modules.
@@ -326,14 +327,15 @@ static QVariantMap mergeChanges(QVariantMap merged, const QVariantMap &changes)
 bool DockSettings::apply(const QVariantMap &changes)
 {
     const auto next = mergeChanges(m_values, changes);
-    if (m_persistent) {
+    if (m_persistent && next != m_saved) {
         // Write the complete migrated profile once. Compare subsequent edits
         // with the last write, not temporary command-line overrides.
-        for (auto it = next.cbegin(); it != next.cend(); ++it) {
-            if (m_saved.value(it.key()) != it.value()) m_store.setValue(it.key(), it.value());
-        }
-        m_store.sync();
-        if (m_store.status() != QSettings::NoError) {
+        const bool saved = SettingsFile::edit(m_file, [&](QSettings &store) {
+            if (!m_group.isEmpty()) store.beginGroup(m_group);
+            for (auto it = next.cbegin(); it != next.cend(); ++it)
+                if (m_saved.value(it.key()) != it.value()) store.setValue(it.key(), it.value());
+        });
+        if (!saved) {
             m_error = i18n("Could not save settings. Check that your configuration directory is writable.");
             Q_EMIT errorChanged(); return false;
         }

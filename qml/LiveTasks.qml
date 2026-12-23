@@ -4,7 +4,8 @@ import "code/TaskBehavior.js" as Behavior
 import org.kde.taskmanager as TaskManager
 Item {
     id: source
-    readonly property var options: dockSettings.values
+    property var settings: dockSettings
+    readonly property var options: settings.values
     readonly property int selectedSort: [TaskManager.TasksModel.SortManual, TaskManager.TasksModel.SortAlpha,
         TaskManager.TasksModel.SortLastActivated, TaskManager.TasksModel.SortVirtualDesktop,
         TaskManager.TasksModel.SortActivity][options.taskSort || 0]
@@ -15,7 +16,7 @@ Item {
     onAttentionChanged: dockController.setAttention(attention)
     property alias tasks: tasks
     property alias collisionTasks: collisionTasks
-    readonly property var savedLaunchers: dockSettings.values.launchers
+    readonly property var savedLaunchers: options.launchers
     onSavedLaunchersChanged: Qt.callLater(applySavedLaunchers)
     function applySavedLaunchers() {
         if (JSON.stringify(tasks.launcherList) === JSON.stringify(savedLaunchers)) return;
@@ -29,10 +30,17 @@ Item {
         tasks.requestPublishDelegateGeometry(tasks.makeModelIndex(row), rect, delegate);
     }
     function moveTask(from, to) { return tasks.separateLaunchers && tasks.move(from, to); }
+    function saveOrRestore(urls) {
+        if (settings.saveLaunchers(urls)) return true;
+        // A rejected edit leaves savedLaunchers unchanged, so its binding
+        // will not restore the native list and manual sort map for us.
+        applySavedLaunchers();
+        return false;
+    }
     function finishMove() {
         if (!tasks.separateLaunchers) return;
         tasks.syncLaunchers();
-        dockSettings.saveLaunchers(tasks.launcherList);
+        return saveOrRestore(tasks.launcherList);
     }
     signal launchRequested(int row)
     function activate(index) {
@@ -49,14 +57,12 @@ Item {
         for (const url of desired) {
             if (tasks.launcherPosition(url) < 0) tasks.requestAddLauncher(url);
         }
-        if (dockSettings.saveLaunchers(desired)) return true;
-        tasks.launcherList = dockSettings.values.launchers;
-        return false;
+        return saveOrRestore(desired);
     }
     function toggleGrouping(index) {
         tasks.requestToggleGrouping(index);
-        const saved = dockSettings.apply({groupingAppIdBlacklist: tasks.groupingAppIdBlacklist,
-                                          groupingLauncherUrlBlacklist: tasks.groupingLauncherUrlBlacklist});
+        const saved = settings.apply({groupingAppIdBlacklist: tasks.groupingAppIdBlacklist,
+                                      groupingLauncherUrlBlacklist: tasks.groupingLauncherUrlBlacklist});
         if (!saved) {
             tasks.groupingAppIdBlacklist = Qt.binding(() => source.options.groupingAppIdBlacklist || []);
             tasks.groupingLauncherUrlBlacklist = Qt.binding(() => source.options.groupingLauncherUrlBlacklist || []);
@@ -66,7 +72,7 @@ Item {
     function togglePinned(url) {
         if (pinned(url)) tasks.requestRemoveLauncher(url);
         else tasks.requestAddLauncher(url);
-        dockSettings.saveLaunchers(tasks.launcherList);
+        return saveOrRestore(tasks.launcherList);
     }
     TaskManager.VirtualDesktopInfo { id: desktops }
     TaskManager.ActivityInfo { id: activities }

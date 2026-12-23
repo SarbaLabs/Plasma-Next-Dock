@@ -2018,3 +2018,12 @@ directories including the Folders popup while preserving a user module.
 Both dock-module-api and dock-module-install passed on each VM. The full
 software-rendered hover suite has its own 180-second limit so the workflow's
 60-second default still applies to short tests.
+
+## Profile write failures
+
+On CachyOS and Debian 13, settings-persistence covers a temporarily missing
+configuration directory, lock contention during add/remove, repeated same-size
+writes, unknown fields and a damaged file. It reloads an independent copy to
+check that a rejected edit never reaches disk. The NativeLaunchers QML fixture
+rejects pin, unpin, insertion and order changes and verifies native launcher
+identity and manual sorting. The offscreen model cannot check visual row order.

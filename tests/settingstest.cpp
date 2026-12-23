@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "dockprofiles.h"
+#include <QLockFile>
+#include <QSettings>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 #include <limits>
@@ -7,6 +10,85 @@ class SettingsTest : public QObject
 {
     Q_OBJECT
 private Q_SLOTS:
+    void failedSaveCannotLeakIntoLaterEdit() {
+        QTemporaryDir dir;
+        const QString folder = dir.filePath("config");
+        const QString file = folder + "/dock.ini";
+        DockSettings profile(file);
+        QVERIFY(profile.apply({{"iconSize", 42}, {"iconSpacing", 10}}));
+        QCOMPARE(QFile::permissions(file) & (QFile::ReadGroup | QFile::ReadOther), QFile::Permissions());
+        QVERIFY(QDir().rename(folder, folder + "-saved"));
+        QVERIFY(QFile(folder).open(QIODevice::WriteOnly));
+        QSignalSpy changes(&profile, &DockSettings::changed);
+        QVERIFY(!profile.apply({{"iconSize", 55}}));
+        QVERIFY(!profile.error().isEmpty());
+        QCOMPARE(changes.count(), 0);
+        QCOMPARE(profile.values()["iconSize"].toInt(), 42);
+        QVERIFY(QFile::remove(folder));
+        QVERIFY(QDir().rename(folder + "-saved", folder));
+        QVERIFY(profile.apply({{"iconSpacing", 13}}));
+        QVERIFY(profile.error().isEmpty());
+        QCOMPARE(changes.count(), 1);
+        QVERIFY(QFile::copy(file, file + ".copy"));
+        DockSettings restored(file + ".copy");
+        QCOMPARE(restored.values()["iconSize"].toInt(), 42);
+        QCOMPARE(restored.values()["iconSpacing"].toInt(), 13);
+    }
+    void failedCollectionChangeIsAtomic() {
+        QTemporaryDir dir;
+        const auto file = dir.filePath("dock.ini");
+        DockProfiles docks(file, true, {});
+        docks.setOutputs({"A"}, "A");
+        auto *first = docks.current();
+        QVERIFY(first->apply({{"iconSize", 41}}));
+        QLockFile lock(file + ".lock");
+        QSignalSpy list(&docks, &DockProfiles::listChanged);
+        QVERIFY(lock.tryLock());
+        QVERIFY(!docks.add());
+        lock.unlock();
+        QCOMPARE(list.count(), 0);
+        QCOMPARE(docks.current(), first);
+        QVERIFY(first->apply({{"iconSize", 42}}));
+        QCOMPARE(DockProfiles(file, true, {}).profiles().size(), 1);
+        QVERIFY(docks.add());
+        auto *second = docks.current();
+        QVERIFY(second->apply({{"iconSize", 55}}));
+        QVERIFY(lock.tryLock());
+        QVERIFY(!docks.removeSelected());
+        lock.unlock();
+        QCOMPARE(list.count(), 1);
+        QCOMPARE(docks.current(), second);
+        QVERIFY(first->apply({{"iconSize", 43}}));
+        DockProfiles reloaded(file, true, {});
+        QCOMPARE(reloaded.profiles().size(), 2);
+        QCOMPARE(reloaded.profileAt(1)->values()["iconSize"].toInt(), 55);
+        QVERIFY(docks.removeSelected());
+        QCOMPARE(DockProfiles(file, true, {}).profiles().size(), 1);
+    }
+    void preserveUnrelatedDataAndRejectDamagedInput() {
+        QTemporaryDir dir;
+        const QString file = dir.filePath("dock.ini");
+        {
+            QSettings initial(file, QSettings::IniFormat);
+            initial.setValue("foreign/key", "untouched");
+            initial.setValue("unknown", 42);
+        }
+        DockSettings profile(file);
+        for (int size : {42, 43, 44, 43, 42}) {
+            QVERIFY(profile.apply({{"iconSize", size}}));
+            QCOMPARE(DockSettings(file).values()["iconSize"].toInt(), size);
+        }
+        QSettings check(file, QSettings::IniFormat);
+        QCOMPARE(check.value("foreign/key").toString(), "untouched");
+        QCOMPARE(check.value("unknown").toInt(), 42);
+        QFile broken(file);
+        QVERIFY(broken.open(QIODevice::WriteOnly));
+        broken.write("[broken\nkey=lost\n");
+        broken.close();
+        QVERIFY(!profile.apply({{"iconSize", 55}}));
+        QVERIFY(broken.open(QIODevice::ReadOnly));
+        QCOMPARE(broken.readAll(), QByteArray("[broken\nkey=lost\n"));
+    }
     void launcherStackMembership() {
         QTemporaryDir dir;
         const QString a = "applications:a.desktop", b = "applications:b.desktop", c = "applications:c.desktop";

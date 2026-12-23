@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 #include <QObject>
-#include <QSettings>
 #include <QVariantMap>
 class DockSettings : public QObject
 {
@@ -30,7 +29,7 @@ Q_SIGNALS:
 public Q_SLOTS:
     void configure() { Q_EMIT configureRequested(); }
 private:
-    QSettings m_store;
+    const QString m_file, m_group;
     bool m_persistent;
     QString m_loginTemplate;
     QString m_loginEntry;

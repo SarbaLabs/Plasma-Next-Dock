@@ -128,8 +128,11 @@ own INI file. Unknown keys are ignored, numeric ranges are clamped and non-finit
 values fall back to defaults. Launcher URLs are structured desktop-entry URLs,
 normalized/deduplicated without interpreting commands. The first save writes
 the complete migrated profile. Later edits compare against the last successful
-write so temporary session overrides cannot hide unsaved changes. QSettings
-sync errors appear in the configuration window. Demo/smoke modes use memory only.
+write so temporary session overrides cannot hide unsaved changes. SettingsFile
+edits a private INI snapshot under the destination lock and commits it with
+QSaveFile. This keeps failed writes out of the shared QSettings cache. A dock
+and its collection entry are committed together. Rejected launcher changes
+restore the saved order and sort binding. Demo/smoke modes use memory only.
 
 `DockHost` owns the view, controller and screen-edge adapter as one lifecycle unit.
 The first configuration request creates the engine in `src/settingswindow.cpp`

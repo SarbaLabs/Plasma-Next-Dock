@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "dockprofiles.h"
+#include "settingsfile.h"
 #include <KLocalizedString>
 
 DockProfiles::DockProfiles(const QString &file, bool persistent, const QString &loginTemplate)
     : m_file(file), m_persistent(persistent), m_loginTemplate(loginTemplate)
 {
     if (persistent) {
-        for (const QString &id : QSettings(file, QSettings::IniFormat).value("collection/ids").toStringList()) {
+        for (const QString &id : SettingsFile::read(file, "collection").value("ids").toStringList()) {
             const int number = id.toInt();
             if (number > 0 && QString::number(number) == id && !m_ids.contains(id)) m_ids << id;
         }
@@ -81,14 +82,6 @@ QString DockProfiles::assignedOutput(DockSettings *profile) const
     // Keep settings reachable if every explicitly selected output disappeared.
     return !anyConnected && profile == m_profiles.first() ? m_primary : QString();
 }
-bool DockProfiles::storeIds(const QStringList &ids)
-{
-    if (!m_persistent) return true;
-    QSettings store(m_file, QSettings::IniFormat);
-    store.setValue("collection/ids", ids);
-    store.sync();
-    return store.status() == QSettings::NoError;
-}
 bool DockProfiles::add()
 {
     QStringList screens = m_outputs;
@@ -100,14 +93,19 @@ bool DockProfiles::add()
             int number = 2;
             while (m_ids.contains(QString::number(number))) ++number;
             const QString id = QString::number(number);
-            auto *profile = create(id);
             auto initial = DockSettings::defaults();
             initial["edge"] = edge;
             initial["screen"] = name;
-            if (!profile->apply(initial) || !storeIds(m_ids + QStringList{id})) {
-                delete profile;
-                return false;
-            }
+            // A new profile and its membership must become visible together.
+            if (m_persistent && !SettingsFile::edit(m_file, [&](QSettings &store) {
+                store.setValue("collection/ids", m_ids + QStringList{id});
+                store.beginGroup("docks/" + id);
+                store.remove("");
+                const auto values = DockSettings::normalized(initial);
+                for (auto it = values.cbegin(); it != values.cend(); ++it) store.setValue(it.key(), it.value());
+            })) return false;
+            auto *profile = create(id);
+            if (!m_persistent) profile->overrideSession(initial);
             m_ids << id;
             m_profiles << profile;
             m_current = profile;
@@ -124,15 +122,12 @@ bool DockProfiles::removeSelected()
     const int index = selectedIndex();
     auto ids = m_ids;
     const QString id = ids.takeAt(index);
-    if (m_persistent) {
-        QSettings store(m_file, QSettings::IniFormat);
+    if (m_persistent && !SettingsFile::edit(m_file, [&](QSettings &store) {
         store.setValue("collection/ids", ids);
         if (id == "1") {
             for (const auto &key : DockSettings::defaults().keys()) store.remove(key);
         } else store.remove("docks/" + id);
-        store.sync();
-        if (store.status() != QSettings::NoError) return false;
-    }
+    })) return false;
     auto *removed = m_profiles.takeAt(index);
     m_ids = ids;
     m_current = m_profiles.at(qMin(index, int(m_profiles.size()) - 1));
