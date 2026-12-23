@@ -17,16 +17,30 @@ class FolderContents : public QObject
 public:
     FolderContents() {
         m_update.setSingleShot(true);
+        m_previews.setSingleShot(true);
+        connect(&m_previews, &QTimer::timeout, this, &FolderContents::changed);
+        connect(&m_lister, &KCoreDirLister::canceled, this, &FolderContents::clear);
         connect(&m_lister, &KCoreDirLister::completed, this, &FolderContents::schedule);
         connect(&m_lister, &KCoreDirLister::itemsDeleted, this, &FolderContents::schedule);
         connect(&m_lister, &KCoreDirLister::refreshItems, this, &FolderContents::schedule);
         connect(&m_update, &QTimer::timeout, this, &FolderContents::refresh);
     }
-    ~FolderContents() override { if (m_job) m_job->kill(); }
+    ~FolderContents() override {
+        // The lister outlives the timers and entries during member teardown.
+        m_lister.disconnect(this);
+        stopPreviews();
+    }
     int count() const { return m_count; }
     QVariantList entries() const { return m_entries; }
     Q_INVOKABLE void list(const QUrl &url) {
-        if (url.isLocalFile() && !url.toLocalFile().isEmpty()) m_lister.openUrl(url);
+        // A popup can be reused. Invalidate all clickable rows before KIO
+        // starts a new listing, including when the new target is unavailable.
+        m_lister.stop();
+        clear();
+        if (url.isLocalFile() && !url.toLocalFile().isEmpty()) {
+            m_active = true;
+            if (!m_lister.openUrl(url)) clear();
+        }
     }
     Q_INVOKABLE void setLimit(int limit, bool thumbnails) {
         if (limit == m_limit && thumbnails == m_thumbnails) return;
@@ -37,9 +51,26 @@ public:
 Q_SIGNALS:
     void changed();
 private:
-    void schedule() { m_update.start(0); }
+    void stopPreviews() {
+        m_previews.stop();
+        if (!m_job) return;
+        m_job->disconnect(this);
+        m_job->kill();
+        m_job = nullptr;
+    }
+    void clear() {
+        m_active = false;
+        m_update.stop();
+        stopPreviews();
+        if (!m_count && m_entries.isEmpty()) return;
+        m_entries.clear();
+        m_count = 0;
+        Q_EMIT changed();
+    }
+    void schedule() { if (m_active) m_update.start(0); }
     void refresh() {
-        if (m_job) m_job->kill();
+        if (!m_active) return;
+        stopPreviews();
         auto files = m_lister.items();
         m_count = files.size();
         const int shown = std::min(m_limit, m_count);
@@ -63,13 +94,17 @@ private:
                 if (row.value("url").toUrl() != file.url()) continue;
                 row["icon"] = QIcon(pixmap);
                 value = row;
-                Q_EMIT changed();
+                // Several previews can finish in one frame. Publishing them
+                // must never restart the listing or request them again.
+                if (!m_previews.isActive()) m_previews.start(16);
                 break;
             }
         });
     }
     KCoreDirLister m_lister;
     QTimer m_update;
+    QTimer m_previews;
+    bool m_active = false;
     QPointer<KIO::PreviewJob> m_job;
     QVariantList m_entries;
     int m_count = 0;

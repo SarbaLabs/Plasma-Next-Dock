@@ -75,13 +75,13 @@ QQC2.ScrollView {
         indicatorGroupLength: cfg_indicatorGroupLength,
         indicatorMaxSegments: cfg_indicatorMaxSegments,
         indicatorUnfocusedColorEnabled: cfg_indicatorUnfocusedColorEnabled,
-        indicatorUnfocusedColor: cfg_indicatorUnfocusedColor,
+        indicatorUnfocusedColor: cfg_indicatorUnfocusedColor.toString(),
         indicatorHighlightActive: cfg_indicatorHighlightActive,
         indicatorDimInactive: cfg_indicatorDimInactive,
         indicatorInactiveOpacity: cfg_indicatorInactiveOpacity,
         indicatorDesaturate: cfg_indicatorDesaturate,
         indicatorColorSource: cfg_indicatorColorSource,
-        indicatorCustomColor: cfg_indicatorCustomColor
+        indicatorCustomColor: cfg_indicatorCustomColor.toString()
     })
     QtDialogs.ColorDialog {
         id: colorDialog

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "dockprofiles.h"
+#include <QColor>
 #include <QLockFile>
 #include <QSettings>
 #include <QSignalSpy>
@@ -10,6 +11,15 @@ class SettingsTest : public QObject
 {
     Q_OBJECT
 private Q_SLOTS:
+    void unchangedIndicatorColors() {
+        DockSettings settings("/unused", false);
+        QSignalSpy changes(&settings, &DockSettings::changed);
+        const auto original = settings.values().value("indicatorCustomColor").toString();
+        QVERIFY(settings.apply({{"indicatorCustomColor", QColor(original)}}));
+        QCOMPARE(changes.count(), 0);
+        QVERIFY(settings.apply({{"indicatorUnfocusedColor", QColor("#80445566")}}));
+        QCOMPARE(settings.values()["indicatorUnfocusedColor"].toString(), "#80445566");
+    }
     void failedSaveCannotLeakIntoLaterEdit() {
         QTemporaryDir dir;
         const QString folder = dir.filePath("config");

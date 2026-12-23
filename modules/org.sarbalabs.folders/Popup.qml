@@ -42,7 +42,7 @@ Item {
     FontMetrics { id: metrics }
     Native.FolderTools { id: tools }
     Native.FolderContents { id: contents }
-    onFolderChanged: if (folder) contents.list(folder)
+    onFolderChanged: contents.list(folder)
     function updateLimit() { contents.setLimit(capacity, view !== "list"); }
     onViewChanged: Qt.callLater(updateLimit)
     onCapacityChanged: Qt.callLater(updateLimit)

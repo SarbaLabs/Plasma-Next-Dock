@@ -7,6 +7,7 @@
 #include <QQmlExtensionPlugin>
 #include <qqml.h>
 #include <QFileSystemWatcher>
+#include <QTimer>
 #include <QDir>
 #include <QFileDialog>
 #include <KDesktopFile>
@@ -20,11 +21,17 @@ class FolderTools : public QObject
 {
     Q_OBJECT
     QFileSystemWatcher watcher;
+    QTimer updates;
 public:
     FolderTools()
     {
-        connect(&watcher, &QFileSystemWatcher::directoryChanged, this, &FolderTools::metadataChanged);
-        connect(&watcher, &QFileSystemWatcher::fileChanged, this, &FolderTools::metadataChanged);
+        // Limit metadata rescans during long copies without delaying them
+        // indefinitely while the watched directory keeps changing.
+        updates.setSingleShot(true);
+        connect(&updates, &QTimer::timeout, this, &FolderTools::metadataChanged);
+        const auto schedule = [this] { if (!updates.isActive()) updates.start(100); };
+        connect(&watcher, &QFileSystemWatcher::directoryChanged, this, schedule);
+        connect(&watcher, &QFileSystemWatcher::fileChanged, this, schedule);
     }
     Q_INVOKABLE QString directory(const QUrl &url) const
     {

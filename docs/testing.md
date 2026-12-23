@@ -2027,3 +2027,15 @@ writes, unknown fields and a damaged file. It reloads an independent copy to
 check that a rejected edit never reaches disk. The NativeLaunchers QML fixture
 rejects pin, unpin, insertion and order changes and verifies native launcher
 identity and manual sorting. The offscreen model cannot check visual row order.
+
+## Folder and appearance updates
+
+The SettingsInterface tests exercise a reused folder popup, invalid targets,
+early destruction, reopening and a saved 3000-pixel menu width. The persistence
+suite covers unchanged indicator colors and an alpha-bearing color.
+On both CachyOS and Debian 13, an additional isolated KIO probe changed
+from a one-file directory to a missing path. It reported zero entries both
+immediately and after dismissal of the error. Previously the first file
+remained available. With ten shortcuts, creating 50 files in one directory at
+10 ms intervals produced five metadata revisions instead of 50 on each VM.
+A single burst still produced one. These are event counts, not rendering times.

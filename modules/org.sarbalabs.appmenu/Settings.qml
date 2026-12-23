@@ -81,10 +81,12 @@ C.ApplicationWindow {
                 }
                 C.Label { text: i18n("%1×", Math.round(speed.value)) }
             }
-            component Dimension: C.SpinBox { editable: true; to: 2400 }
+            // Keep wide-screen preferences even while editing on a smaller
+            // output. ModulePopup limits the visible area to the current screen.
+            component Dimension: C.SpinBox { editable: true; to: 16384 }
             RowLayout {
                 K.FormData.label: i18n("Width × height (px):")
-                Dimension { from: 420; value: page.configuration.width ?? 960; onValueModified: page.edited({width:value}) }
+                Dimension { objectName: "menuWidth"; from: 420; value: page.configuration.width ?? 960; onValueModified: page.edited({width:value}) }
                 Dimension { from: 300; value: page.configuration.height ?? 490; onValueModified: page.edited({height:value}) }
             }
             RowLayout {

@@ -88,3 +88,7 @@ covers the Meta relay and leaves third-party modules intact on removal.
 
 [Profile write failures](testing.md#profile-write-failures) now leave saved
 docks and native launcher order intact.
+
+[Folder and appearance updates](testing.md#folder-and-appearance-updates)
+clear stale targets, coalesce metadata scans and preview notifications, and
+keep halo sources, indicator colors and large menu dimensions consistent.
