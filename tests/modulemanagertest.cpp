@@ -218,6 +218,77 @@ private Q_SLOTS:
         QCOMPARE(rows.rowCount(), 0);
     }
 
+    void targetedCandidateUpdates()
+    {
+        enum { Pinned = Qt::UserRole + 1, Activated, Active, AppId, Url };
+        struct Model : QStandardItemModel {
+            mutable QSet<int> inspected;
+            QVariant data(const QModelIndex &index, int role) const override {
+                if (role == Activated) inspected.insert(index.row());
+                return QStandardItemModel::data(index, role);
+            }
+        } tasks;
+        ModuleManager manager({});
+        tasks.setItemRoleNames({{Pinned, "HasLauncher"}, {Activated, "LastActivated"}, {Active, "IsActive"},
+                                {AppId, "AppId"}, {Url, "LauncherUrl"}});
+        for (int i = 0; i < 60; ++i) {
+            auto *item = new QStandardItem(QString::number(i));
+            item->setData(i % 2 == 0, Pinned);
+            tasks.appendRow(item);
+        }
+        tasks.item(1)->appendRow(new QStandardItem("Child"));
+        TaskRows rows(&manager);
+        rows.setTaskModel(&tasks);
+        QTRY_COMPARE(manager.taskCandidates().size(), 30);
+        const auto first = [&] { return manager.taskCandidates().first().toMap(); };
+        const auto id = first().value("id");
+        tasks.inspected.clear();
+        bool remapped = false;
+        const int native = rows.roleNames().key("nativeTaskRow");
+        connect(&rows, &QAbstractItemModel::dataChanged, this,
+            [&](const QModelIndex &, const QModelIndex &, const QList<int> &roles) {
+                if (roles.contains(native)) remapped = true;
+            });
+        tasks.item(0)->setText("Pinned");
+        tasks.item(1)->setText("New title");
+        QTRY_COMPARE(first().value("title").toString(), "New title");
+        QCOMPARE(tasks.inspected, QSet<int>{1});
+        QCOMPARE(first().value("id"), id);
+        QVERIFY(!remapped);
+
+        {
+            QSignalBlocker quiet(&tasks);
+            tasks.item(1)->setData(QDateTime::fromMSecsSinceEpoch(20000), Activated);
+        }
+        tasks.item(1)->child(0)->setData(true, Active);
+        QTRY_COMPARE(first().value("lastActivated").toLongLong(), 20000);
+
+        // A new application identity can implicitly change launcher matching.
+        {
+            QSignalBlocker quiet(&tasks);
+            tasks.item(0)->setData(false, Pinned);
+        }
+        tasks.item(0)->setData("editor", AppId);
+        QTRY_COMPARE(manager.taskCandidates().size(), 31);
+        QCOMPARE(first().value("title").toString(), "Pinned");
+        {
+            QSignalBlocker quiet(&tasks);
+            tasks.item(0)->setData(true, Pinned);
+        }
+        tasks.item(0)->setData(QUrl("applications:editor.desktop"), Url);
+        QTRY_COMPARE(manager.taskCandidates().size(), 30);
+        QCOMPARE(first().value("id"), id);
+        remapped = false;
+
+        // Change membership and remove a dirty row before the queued refresh.
+        tasks.item(59)->setText("Removed");
+        tasks.removeRow(59);
+        tasks.item(1)->setData(true, Pinned);
+        QTRY_COMPARE(manager.taskCandidates().size(), 28);
+        QCOMPARE(first().value("title").toString(), "3");
+        QVERIFY(remapped);
+    }
+
     void unpinnedTaskSection()
     {
         const QString module = "org.sarbalabs.unpinned";
