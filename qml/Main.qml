@@ -760,6 +760,9 @@ Item {
                             onZoneChanged: Qt.callLater(root.syncTaskCount)
                             readonly property int nativeIndex: root.taskRows ? model.nativeTaskRow : index
                             readonly property var entry: model.moduleEntry ?? null
+                            // Module icon changes notify moduleEntry. Temporary
+                            // popup and eject artwork should not recolor the glow.
+                            readonly property var baseIcon: entry?.icon || model.decoration
                             readonly property bool separator: !!model.isSeparator
                             readonly property string block: model.dockBlock || (dockOptions.demo && !zone || pinned ? "#pinned" : "")
                             readonly property var moduleOptions: block && !block.startsWith("#") ? dockOptions.moduleSettings?.[block] : null
@@ -984,7 +987,7 @@ Item {
                                             return ["go-bottom-symbolic", "go-top-symbolic", "go-first-symbolic", "go-last-symbolic"][dockOptions.edge];
                                         if (slot.entry?.moduleId === "org.sarbalabs.trash" && root.draggingUsbVolume)
                                             return "media-eject";
-                                        return slot.entry?.icon || slot.model.decoration;
+                                        return slot.baseIcon;
                                     }
                                     paletteSource: dockPalette
                                 }
@@ -1048,7 +1051,7 @@ Item {
                                         forceWindows = false;
                                         previewPanel.status = slot.entry || slot.stack ? null : taskStatus;
                                         previewPanel.applicationName = mainText;
-                                        previewPanel.applicationIcon = slot.entry?.icon || slot.model.decoration;
+                                        previewPanel.applicationIcon = slot.baseIcon;
                                         if (slot.entry || slot.stack) windowPreviews.clear();
                                         else windowPreviews.select(dockOptions.demo ? null : taskSource.item.tasks, slot.nativeIndex);
                                     }
@@ -1068,7 +1071,7 @@ Item {
                                     && dockOptions.customIndicatorsEnabled !== false && dockOptions.indicatorColorSource === 1
                                     && indicators.running)
                                 sourceComponent: Kirigami.ImageColors {
-                                    source: slot.model.decoration
+                                    source: slot.baseIcon
                                     onPaletteChanged: if (slot.taskHovered) root.applicationColor = dominant
                                 }
                             }
@@ -1173,7 +1176,7 @@ Item {
                     dockController.setHovered(true);
                     if (root.shortcutDrag) {
                         root.shortcutIcon = slot.stack ? launcherResolver.mosaicIcon(slot.stack.members)
-                                                      : slot.entry?.icon || slot.model.decoration;
+                                                      : slot.baseIcon;
                         dockController.captureDragRegion();
                         const current = root.mapFromItem(null, centroid.scenePosition);
                         root.setShortcutOutside(!dockController.insideDragRegion(current));

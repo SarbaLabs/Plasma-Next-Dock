@@ -68,6 +68,32 @@ TestCase {
             }
         } finally { popup.destroy(); }
     }
+    function test_folderSwitchClearsOldTargets() {
+        const component = Qt.createComponent(String(foldersSettingsUrl).replace("Settings.qml","Popup.qml"));
+        const folder = String(testEnvironment.folderPreviewFixture());
+        const host = id => ({currentEntry:{id,view:"list"},contentWidthLimit:620,contentHeightLimit:370});
+        const popup = createTemporaryObject(component, this, {popupHost:host(folder)});
+        tryVerify(() => popup.shown > 0);
+        popup.popupHost = host("");
+        compare(popup.shown + popup.remainder, 0);
+        popup.popupHost = host(folder);
+        popup.popupHost = host("https://example.invalid/");
+        popup.configuration = {folders:[{url:popup.folder,view:"grid"}]};
+        wait(100);
+        compare(popup.shown + popup.remainder, 0);
+        popup.popupHost = host(folder);
+        tryVerify(() => popup.shown + popup.remainder === 40);
+        // Unload while KIO may still be listing the new target.
+        const pending = component.createObject(this, {popupHost:host(folder)});
+        verify(pending);
+        pending.destroy();
+        wait(0);
+    }
+    function test_wideMenuSize() {
+        const component = Qt.createComponent(String(appMenuUrl).replace("Popup.qml","Settings.qml"));
+        const page = createTemporaryObject(component, this, {configuration:{width:3000}});
+        compare(findChild(page,"menuWidth").value, 3000);
+    }
     function test_folderEditor() {
         const host = Qt.createComponent("qrc:/qml/ModuleSettingsHost.qml");
         const loader = host.createObject(this, {profile: dockSettings});

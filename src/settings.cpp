@@ -255,8 +255,10 @@ QVariantMap DockSettings::normalized(const QVariantMap &input)
     }
     if (!input.contains("borderRole") && !result["borderUseTheme"].toBool()) result["borderRole"] = "custom";
     for (const auto key : {"backgroundColor", "gradientTopColor", "gradientBottomColor", "iconTintColor", "dockShadowColor", "iconShadowColor",
-                           "borderColor", "indicatorUnfocusedColor", "indicatorCustomColor"})
-        if (!QColor::isValidColorName(result[key].toString())) result[key] = defaults()[key];
+                           "borderColor", "indicatorUnfocusedColor", "indicatorCustomColor"}) {
+        const auto color = result[key].toString();
+        result[key] = QColor::isValidColorName(color) ? color : defaults()[key].toString();
+    }
     for (const auto key : {"borderOpacity", "gradientTopOpacity", "gradientBottomOpacity"}) number(key, 0, 1, false);
     number("backgroundOpacity", 0, 1, false);
     number("borderWidth", 0, 12, true);
