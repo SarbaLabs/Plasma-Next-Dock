@@ -64,14 +64,27 @@ void TaskRows::setTaskModel(QAbstractItemModel *model)
             })
             << connect(model, &QAbstractItemModel::layoutChanged, this, &TaskRows::queueRefresh)
             << connect(model, &QAbstractItemModel::dataChanged, this,
-                [this](const QModelIndex &first, const QModelIndex &, const QList<int> &roles) {
+                [this](const QModelIndex &first, const QModelIndex &last, const QList<int> &roles) {
                     // A single change can affect both membership and stack state.
                     // The full update takes precedence, even across queued signals.
                     const auto affects = [&](const QSet<int> &watched) {
                         return roles.isEmpty() || std::any_of(roles.cbegin(), roles.cend(),
                             [&](int role) { return watched.contains(role); });
                     };
-                    if (!first.parent().isValid() && affects(m_candidateRoles)) queueRefresh();
+                    // Plasma may update LastActivated but only announce IsActive.
+                    // Group members contribute their parent's activation date.
+                    const auto parent = first.parent();
+                    const int active = m_roles.value("IsActive", -1);
+                    if (roles.contains(active)) {
+                        for (int row = first.row(); row <= last.row(); ++row) {
+                            const auto item = m_tasks->index(row, 0, parent);
+                            if (item.data(active).toBool() && !pinned(parent.isValid() ? parent : item)) {
+                                queueRefresh();
+                                return;
+                            }
+                        }
+                    }
+                    if (!parent.isValid() && affects(m_candidateRoles)) queueRefresh();
                     else if (!m_stackByLauncher.isEmpty() && affects(m_stackStateRoles)) queueStackRefresh();
                 });
     }

@@ -225,9 +225,9 @@ private Q_SLOTS:
         ModuleCatalog catalog{{module, {{{"id", module}}, QUrl::fromLocalFile(packageDir.filePath("Main.qml"))}}};
         ModuleManager manager(catalog);
         QStandardItemModel source;
-        enum { Pinned = Qt::UserRole + 1, Desktop, Activity, Activated };
+        enum { Pinned = Qt::UserRole + 1, Desktop, Activity, Activated, Active };
         source.setItemRoleNames({{Qt::DisplayRole, "display"}, {Pinned, "HasLauncher"},
-            {Desktop, "VirtualDesktops"}, {Activity, "Activities"}, {Activated, "LastActivated"}});
+            {Desktop, "VirtualDesktops"}, {Activity, "Activities"}, {Activated, "LastActivated"}, {Active, "IsActive"}});
         for (const auto &name : {"Zulu", "Pinned", "Alpha"}) source.appendRow(new QStandardItem(name));
         source.item(1)->setData(true, Pinned);
         source.item(0)->setData(QDateTime::fromMSecsSinceEpoch(10000), Activated);
@@ -251,6 +251,14 @@ private Q_SLOTS:
             QCOMPARE(rows.nativeRow(1), QByteArray(sort) == "name" ? 2 : 0);
             QCOMPARE(rows.visualRow(rows.nativeRow(2)), 2);
         }
+        manager.configure({module}, {{module, QVariantMap{{"sort", "recent"}}}});
+        QCOMPARE(rows.nativeRow(1), 0);
+        {
+            QSignalBlocker quiet(&source);
+            source.item(2)->setData(QDateTime::fromMSecsSinceEpoch(20000), Activated);
+        }
+        source.item(2)->setData(true, Active);
+        QTRY_COMPARE(rows.nativeRow(1), 2);
         source.item(0)->setData(true, Pinned);
         QTRY_COMPARE(manager.entries().size(), 1);
         QCOMPARE(rows.rowCount(), 3);
