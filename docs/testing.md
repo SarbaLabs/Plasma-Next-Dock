@@ -2007,3 +2007,14 @@ Both look unused to a text-only reference count.
   from a module menu worked. The applications menu displayed its power actions.
   Both installed services ran the binaries that passed the tests and both
   existing profile files kept their original checksums.
+
+## Isolated installation and removal
+
+Run `bash tests/staged-install.sh build` after building. The script stages a
+/usr installation under a temporary directory and redirects autostart checks
+there too. On CachyOS and Debian 13 it found only the Meta launcher relay,
+verified the desktop entry and French catalog, then removed all bundled module
+directories including the Folders popup while preserving a user module.
+Both dock-module-api and dock-module-install passed on each VM. The full
+software-rendered hover suite has its own 180-second limit so the workflow's
+60-second default still applies to short tests.

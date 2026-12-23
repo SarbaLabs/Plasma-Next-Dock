@@ -16,7 +16,7 @@ module="$prefix/share/plasma-next-dock/modules/org.sarbalabs.unpinned"
 rm -f -- "$module/metadata.json" "$module/Main.qml" "$module/Settings.qml"
 rmdir -- "$module" 2>/dev/null || true
 folder="$prefix/share/plasma-next-dock/modules/org.sarbalabs.folders"
-rm -f -- "$folder/metadata.json" "$folder/Main.qml" "$folder/Settings.qml" "$folder/Folders.qml" "$folder/native/qmldir" "$folder/native/libfoldertools.so"
+rm -f -- "$folder"/{metadata.json,Main.qml,Settings.qml,Folders.qml,Popup.qml,native/qmldir,native/libfoldertools.so}
 rmdir -- "$folder/native" "$folder" 2>/dev/null || true
 trash="$prefix/share/plasma-next-dock/modules/org.sarbalabs.trash"
 rm -f -- "$trash/metadata.json" "$trash/Main.qml" "$trash/native/qmldir" "$trash/native/libtrashtools.so"

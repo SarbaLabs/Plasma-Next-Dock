@@ -139,7 +139,8 @@ if(BUILD_TESTING)
     target_compile_definitions(hoverqmltest PRIVATE
         DOCK_RESOURCE_MANIFEST="${CMAKE_CURRENT_BINARY_DIR}/dock-resource-manifest.txt")
     add_test(NAME hover-and-render COMMAND hoverqmltest -input ${CMAKE_CURRENT_SOURCE_DIR}/tests/qml)
-    set_tests_properties(hover-and-render PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+    # The complete QML suite can exceed the CI default on software renderers.
+    set_tests_properties(hover-and-render PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
     find_program(DOCK_DBUS_RUN_SESSION dbus-run-session REQUIRED)
     add_executable(usbmoduletest tests/usbmoduletest.cpp)
     target_link_libraries(usbmoduletest PRIVATE dockcore Qt6::DBus Qt6::Test)

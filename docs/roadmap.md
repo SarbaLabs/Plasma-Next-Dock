@@ -80,3 +80,8 @@ hover and limits model updates to affected tasks. The screen-edge and session
 adapters prefer public KDE interfaces when available. The existing Plasma 6.3
 paths remain covered. See [architecture](architecture.md#components) and
 [measurements and regression checks](testing.md#runtime-and-code-consolidation).
+
+## Maintenance checks
+
+The [isolated installation test](testing.md#isolated-installation-and-removal)
+covers the Meta relay and leaves third-party modules intact on removal.

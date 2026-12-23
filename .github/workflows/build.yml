@@ -74,11 +74,4 @@ jobs:
         run: ctest --test-dir build --output-on-failure --timeout 60
       - name: Check isolated installation
         run: |
-          DESTDIR="$PWD/stage" cmake --install build
-          test -x stage/usr/bin/plasma-next-dock
-          test -f stage/usr/share/applications/org.sarbalabs.PlasmaNextDock.desktop
-          grep -Fx 'Exec="/usr/bin/plasma-next-dock"' stage/usr/share/applications/org.sarbalabs.PlasmaNextDock.desktop
-          grep -F "zkde_screencast_unstable_v1" stage/usr/share/applications/org.sarbalabs.PlasmaNextDock.desktop
-          test -s stage/usr/share/locale/fr/LC_MESSAGES/plasma-next-dock.mo
-          test ! -d stage/usr/share/plasma/plasmoids
-          bash -n install.sh uninstall.sh Messages.sh
+          bash tests/staged-install.sh build
