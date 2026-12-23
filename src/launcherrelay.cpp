@@ -82,9 +82,11 @@ void LauncherRelay::synchronize(bool stopping)
     QFile file(QStringLiteral(":/relay/sync-launcher-relay.js"));
     if (!file.open(QIODevice::ReadOnly)) return;
     QString script = QString::fromUtf8(file.readAll());
-    script.replace(QStringLiteral("LAUNCHER_PROVIDERS"), json(providers()));
     const bool installed = !QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("plasma/plasmoids/") + relay + QStringLiteral("/metadata.json")).isEmpty();
-    script.replace(QStringLiteral("OUTPUT_NAMES"), json(stopping || !installed ? QStringList{} : m_outputs));
+    // Cleanup still needs the script, but never needs a plugin inventory.
+    const auto outputs = stopping || !installed ? QStringList{} : m_outputs;
+    script.replace(QStringLiteral("LAUNCHER_PROVIDERS"), json(outputs.isEmpty() ? QStringList{} : providers()));
+    script.replace(QStringLiteral("OUTPUT_NAMES"), json(outputs));
     auto msg = QDBusMessage::createMethodCall(shell, QStringLiteral("/PlasmaShell"), QStringLiteral("org.kde.PlasmaShell"), QStringLiteral("evaluateScript"));
     msg.setAutoStartService(false);
     msg << script;

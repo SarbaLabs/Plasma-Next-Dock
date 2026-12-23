@@ -2039,3 +2039,34 @@ immediately and after dismissal of the error. Previously the first file
 remained available. With ten shortcuts, creating 50 files in one directory at
 10 ms intervals produced five metadata revisions instead of 50 on each VM.
 A single burst still produced one. These are event counts, not rendering times.
+
+## Task updates
+
+The module tests cover title changes, grouped activation, late launcher
+identification in both directions, and removal before a queued update runs.
+In isolated KWin Wayland sessions on CachyOS and Debian 13, two ungrouped
+windows switched focus while Plasma announced only IsActive. The most
+recent window moved to the front. With grouping enabled, the published
+timestamp matched the active child's timestamp after each focus change.
+
+An offscreen probe compared the results with commit 43c402d. It used
+60 synthetic tasks, half pinned, with unpinned tasks sorted by name,
+distinct application names and no stacks. Each title change was followed
+by event processing. On both systems the source model received 10 data
+reads per pinned title change and 17 per unpinned change, down from 340
+in both cases. Neither change republished native row numbers for the
+60 tasks.
+
+Median microseconds per change across seven batches of 200 after warm-up,
+using Release builds with event processing after each change.
+
+| Change | CachyOS before → after | Debian 13 before → after |
+| --- | --- | --- |
+| Pinned title | 74.4 → 5.5 | 76.5 → 5.9 |
+| Unpinned title | 274.7 → 182.5 | 226.4 → 138.3 |
+| Activation timestamp | 270.2 → 187.7 | 232.3 → 147.1 |
+| Active flag alone, unchanged timestamp | 5.8 → 7.8 | 6.2 → 8.7 |
+
+The active flag now incurs a timestamp check to catch previously missed
+updates. These figures cover model processing only. The two experimental
+hover layouts showed inconsistent gains and were discarded.

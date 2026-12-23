@@ -37,7 +37,8 @@ private:
     bool pinned(const QModelIndex &index) const;
     void updateRoles();
     void queueRefresh();
-    void queueStackRefresh();
+    void scheduleRefresh();
+    QVariantMap candidate(const QModelIndex &index, const QString &id) const;
     void refresh();
     void applyEntries();
     QString keyFor(const QModelIndex &source) const;
@@ -57,6 +58,7 @@ private:
     QHash<QPersistentModelIndex, QString> m_ids;
     QHash<QString, int> m_order;
     QHash<QByteArray, int> m_roles;
+    QSet<int> m_membershipRoles;
     QSet<int> m_candidateRoles;
     QSet<int> m_stackStateRoles;
     QVariantList m_desktops;
@@ -70,5 +72,8 @@ private:
     void refreshStacks();
     bool m_hasPins = false;
     bool m_pending = false;
-    bool m_candidatesPending = false;
+    bool m_rebuild = false;
+    bool m_stacksPending = false;
+    QList<int> m_candidatePositions;
+    QSet<int> m_dirtyRows;
 };

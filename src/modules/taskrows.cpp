@@ -64,15 +64,33 @@ void TaskRows::setTaskModel(QAbstractItemModel *model)
             })
             << connect(model, &QAbstractItemModel::layoutChanged, this, &TaskRows::queueRefresh)
             << connect(model, &QAbstractItemModel::dataChanged, this,
-                [this](const QModelIndex &first, const QModelIndex &, const QList<int> &roles) {
-                    // A single change can affect both membership and stack state.
-                    // The full update takes precedence, even across queued signals.
+                [this](const QModelIndex &first, const QModelIndex &last, const QList<int> &roles) {
+                    const auto parent = first.parent();
                     const auto affects = [&](const QSet<int> &watched) {
                         return roles.isEmpty() || std::any_of(roles.cbegin(), roles.cend(),
                             [&](int role) { return watched.contains(role); });
                     };
-                    if (!first.parent().isValid() && affects(m_candidateRoles)) queueRefresh();
-                    else if (!m_stackByLauncher.isEmpty() && affects(m_stackStateRoles)) queueStackRefresh();
+                    // A late Wayland app identity can change launcher matching
+                    // even if the model doesn't name the derived HasLauncher role.
+                    if (!parent.isValid() && affects(m_membershipRoles)) {
+                        queueRefresh();
+                        return;
+                    }
+                    if (!m_stackByLauncher.isEmpty() && affects(m_stackStateRoles)) m_stacksPending = true;
+
+                    // Plasma may update LastActivated but only announce IsActive.
+                    // Group members contribute their parent's activation date.
+                    const int active = m_roles.value("IsActive", -1);
+                    const bool changed = !parent.isValid() && affects(m_candidateRoles);
+                    if (!m_rebuild && (changed || roles.contains(active) || roles.isEmpty())) {
+                        for (int row = first.row(); row <= last.row(); ++row) {
+                            const int native = parent.isValid() ? parent.row() : row;
+                            if (m_candidatePositions.value(native, -1) < 0) continue;
+                            if (changed || roles.isEmpty() || m_tasks->index(row, 0, parent).data(active).toBool())
+                                m_dirtyRows.insert(native);
+                        }
+                    }
+                    if (m_stacksPending || !m_dirtyRows.isEmpty()) scheduleRefresh();
                 });
     }
     QSortFilterProxyModel::setSourceModel(model ? &m_join : nullptr);
@@ -83,13 +101,18 @@ void TaskRows::setTaskModel(QAbstractItemModel *model)
 void TaskRows::updateRoles()
 {
     m_roles = taskRoleIds(m_tasks);
+    m_membershipRoles.clear();
     m_candidateRoles = {Qt::DisplayRole, Qt::DecorationRole};
     m_stackStateRoles.clear();
-    for (const auto key : {"IsLauncher", "HasLauncher", "AppName", "AppId", "Activities",
-                           "VirtualDesktops", "IsOnAllVirtualDesktops", "LastActivated", "WinIdList", "LauncherUrlWithoutIcon", "LauncherUrl"}) {
+    for (const auto key : {"IsLauncher", "HasLauncher", "AppId", "LauncherUrl", "LauncherUrlWithoutIcon"}) {
+        if (m_roles.contains(key)) m_membershipRoles.insert(m_roles.value(key));
+    }
+    for (const auto key : {"AppName", "Activities",
+                           "VirtualDesktops", "IsOnAllVirtualDesktops", "LastActivated"}) {
         if (m_roles.contains(key)) m_candidateRoles.insert(m_roles.value(key));
     }
-    for (const auto key : {"IsWindow", "IsActive", "IsMinimized", "IsDemandingAttention"}) {
+    for (const auto key : {"IsWindow", "IsActive", "IsMinimized", "IsDemandingAttention",
+                           "WinIdList", "LauncherUrlWithoutIcon", "LauncherUrl"}) {
         if (m_roles.contains(key)) m_stackStateRoles.insert(m_roles.value(key));
     }
 }
@@ -101,54 +124,74 @@ bool TaskRows::pinned(const QModelIndex &index) const
 
 void TaskRows::queueRefresh()
 {
-    m_candidatesPending = true;
-    queueStackRefresh();
+    m_rebuild = true;
+    scheduleRefresh();
 }
 
-void TaskRows::queueStackRefresh()
+void TaskRows::scheduleRefresh()
 {
     if (m_pending) return;
     m_pending = true;
     QMetaObject::invokeMethod(this, &TaskRows::refresh, Qt::QueuedConnection);
 }
 
+QVariantMap TaskRows::candidate(const QModelIndex &index, const QString &id) const
+{
+    const auto role = [&](const char *key) { return index.data(m_roles.value(key, -1)); };
+    const auto title = index.data().toString();
+    QString name = role("AppName").toString();
+    if (name.isEmpty()) name = title;
+    if (name.isEmpty()) name = role("AppId").toString();
+    QString icon = qvariant_cast<QIcon>(index.data(Qt::DecorationRole)).name();
+    if (icon.isEmpty()) icon = "application-x-executable";
+    int desktop = m_desktops.size();
+    for (const auto &value : role("VirtualDesktops").toList()) {
+        const int pos = m_desktops.indexOf(value);
+        if (pos >= 0) desktop = std::min(desktop, pos);
+    }
+    QStringList activities;
+    for (const auto &activity : role("Activities").toStringList())
+        activities << m_activities.value(activity, activity).toString();
+    activities.sort();
+    const auto activated = role("LastActivated").toDateTime();
+    return {{"id", id}, {"name", name.isEmpty() ? icon : name}, {"icon", icon},
+        {"title", title}, {"desktop", role("IsOnAllVirtualDesktops").toBool() ? -1 : desktop},
+        {"activity", activities.join(", ")}, {"lastActivated", activated.isValid() ? activated.toMSecsSinceEpoch() : 0}};
+}
+
 void TaskRows::refresh()
 {
     m_pending = false;
-    const bool updateCandidates = std::exchange(m_candidatesPending, false);
-    refreshStacks();
-    // Focus and minimized state update the mosaic without re-sorting unrelated
-    // applications or publishing a new native row for every delegate.
-    if (!updateCandidates) return;
+    const bool rebuild = std::exchange(m_rebuild, false);
+    const auto dirty = std::exchange(m_dirtyRows, {});
+    if (std::exchange(m_stacksPending, false) || rebuild) refreshStacks();
+    if (m_rebuild) return; // A stack observer changed the source during notification.
+
+    // Numeric positions are valid only until the next structural change.
+    // A queued rebuild always supersedes earlier title/activation updates.
+    if (!rebuild) {
+        if (!m_tasks || dirty.isEmpty()) return;
+        auto candidates = m_modules->taskCandidates();
+        for (int row : dirty) {
+            const auto index = m_tasks->index(row, 0);
+            const int pos = m_candidatePositions.at(row);
+            candidates[pos] = candidate(index, m_ids.value(index));
+        }
+        m_modules->setTaskCandidates(candidates);
+        return;
+    }
     QHash<QPersistentModelIndex, QString> ids;
     QVariantList candidates;
     bool hasPins = false;
-    for (int row = 0; m_tasks && row < m_tasks->rowCount(); ++row) {
+    m_candidatePositions.fill(-1, m_tasks ? m_tasks->rowCount() : 0);
+    for (int row = 0; row < m_candidatePositions.size(); ++row) {
         const auto index = m_tasks->index(row, 0);
         if (pinned(index)) { hasPins = true; continue; }
         auto id = m_ids.value(index);
         if (id.isEmpty()) id = QString::number(++m_serial);
         ids.insert(index, id);
-        const auto role = [&](const char *key) { return index.data(m_roles.value(key, -1)); };
-        const auto title = index.data().toString();
-        QString name = role("AppName").toString();
-        if (name.isEmpty()) name = title;
-        if (name.isEmpty()) name = role("AppId").toString();
-        QString icon = qvariant_cast<QIcon>(index.data(Qt::DecorationRole)).name();
-        if (icon.isEmpty()) icon = "application-x-executable";
-        int desktop = m_desktops.size();
-        for (const auto &value : role("VirtualDesktops").toList()) {
-            const int pos = m_desktops.indexOf(value);
-            if (pos >= 0) desktop = std::min(desktop, pos);
-        }
-        QStringList activities;
-        for (const auto &activity : role("Activities").toStringList())
-            activities << m_activities.value(activity, activity).toString();
-        activities.sort();
-        const auto activated = role("LastActivated").toDateTime();
-        candidates.append(QVariantMap{{"id", id}, {"name", name.isEmpty() ? icon : name}, {"icon", icon},
-            {"title", title}, {"desktop", role("IsOnAllVirtualDesktops").toBool() ? -1 : desktop},
-            {"activity", activities.join(", ")}, {"lastActivated", activated.isValid() ? activated.toMSecsSinceEpoch() : 0}});
+        m_candidatePositions[row] = candidates.size();
+        candidates.append(candidate(index, id));
     }
     const bool membershipChanged = m_hasPins != hasPins || m_ids != ids;
     m_hasPins = hasPins;

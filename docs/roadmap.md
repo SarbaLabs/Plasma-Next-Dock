@@ -92,3 +92,7 @@ docks and native launcher order intact.
 [Folder and appearance updates](testing.md#folder-and-appearance-updates)
 clear stale targets, coalesce metadata scans and preview notifications, and
 keep halo sources, indicator colors and large menu dimensions consistent.
+
+[Task updates](testing.md#task-updates) follow focus changes reported by
+Plasma for recent sorting. Title updates no longer trigger a full scan.
+The launcher relay skips provider discovery during cleanup.

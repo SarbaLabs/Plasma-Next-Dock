@@ -53,6 +53,7 @@ public:
     explicit ModuleManager(const ModuleCatalog &catalog);
     void configure(QStringList enabled, const QVariantMap &settings);
     QVariantList entries() const { return m_entries; }
+    QVariantList taskCandidates() const { return m_candidates; }
     void setTaskCandidates(const QVariantList &value);
     Q_INVOKABLE QVariantMap metadata(const QString &id) const { return m_catalog.value(id).metadata; }
     bool loaded(const QString &id) const { return m_instances.contains(id); }
