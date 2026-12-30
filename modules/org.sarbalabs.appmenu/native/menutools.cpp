@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "visibleapplications.h"
+#include "newapplications.h"
 #include <KConfigGroup>
 #include <KConfigWatcher>
 #include <KIconDialog>
@@ -26,6 +27,7 @@ class MenuTools : public QObject
     Q_OBJECT
     Q_PROPERTY(bool editorAvailable READ editorAvailable CONSTANT)
 public:
+    Q_INVOKABLE void trackApplications() { NewApplications::instance(); }
     bool editorAvailable() const { return !QStandardPaths::findExecutable("kmenuedit").isEmpty(); }
     Q_INVOKABLE void editApplications() { QProcess::startDetached("kmenuedit", {}); }
     Q_INVOKABLE void chooseIcon(const QString &current)
@@ -42,7 +44,7 @@ Q_SIGNALS:
     void iconChosen(const QString &name);
 };
 
-// Query one directory at a time. An unopened menu needs no catalog or watcher.
+// Query one directory at a time, descending only when there are badges to locate.
 class Catalog : public QObject
 {
     Q_OBJECT
@@ -50,7 +52,9 @@ class Catalog : public QObject
     // standard applications: URL through its usual validated launcher drop path.
     Q_PROPERTY(QString favoriteFormat MEMBER m_favoriteFormat CONSTANT)
 public:
-    Catalog() { connect(KSycoca::self(), &KSycoca::databaseChanged, this, &Catalog::changed, Qt::QueuedConnection); }
+    Catalog() { connect(m_new, &NewApplications::changed, this, &Catalog::changed); }
+    Q_INVOKABLE bool isNew(const QString &id) const { return !id.isEmpty() && m_new->contains(id); }
+    Q_INVOKABLE void launched(const QString &id) { m_new->launched(id); }
     Q_INVOKABLE QUrl launcherUrl(const QString &id) const
     {
         QUrl url;
@@ -73,9 +77,10 @@ public:
         if (!group || !group->isValid()) return rows;
         for (const auto &entry : group->entries(true, true, false)) {
             if (entry->isType(KST_KServiceGroup)) {
-                const auto *g = static_cast<const KServiceGroup *>(entry.data());
+                auto *g = static_cast<KServiceGroup *>(entry.data());
                 if (g->childCount() || g->showEmptyMenu())
-                    rows << QVariantMap{{"group", true}, {"id", g->relPath()}, {"name", g->caption()}, {"icon", g->icon()}};
+                    rows << QVariantMap{{"group", true}, {"id", g->relPath()}, {"name", g->caption()}, {"icon", g->icon()},
+                                        {"hasNew", !m_new->empty() && hasNew(g)}};
             } else if (entry->isType(KST_KService)) {
                 const auto *s = static_cast<const KService *>(entry.data());
                 if (s->showInCurrentDesktop()) rows << application(s);
@@ -111,11 +116,23 @@ public:
         if (!service || !service->isApplication()) return;
         auto *job = new KIO::ApplicationLauncherJob(service);
         job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
+        connect(job, &KJob::result, m_new, [tracker = m_new, id](KJob *result) {
+            if (!result->error()) tracker->launched(id);
+        });
         job->start();
     }
 Q_SIGNALS:
     void changed();
 private:
+    NewApplications *const m_new = NewApplications::instance();
+    bool hasNew(KServiceGroup *group) const
+    {
+        for (const auto &entry : group->entries(false, true, false)) {
+            if (entry->isType(KST_KService) && isNew(static_cast<const KService *>(entry.data())->storageId())) return true;
+            if (entry->isType(KST_KServiceGroup) && hasNew(static_cast<KServiceGroup *>(entry.data()))) return true;
+        }
+        return false;
+    }
     const QString m_favoriteFormat = QStringLiteral("application/x-pnd-favorite-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
     static QVariantMap application(const KService *s)
     {

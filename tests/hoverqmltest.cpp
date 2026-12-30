@@ -261,7 +261,7 @@ public Q_SLOTS:
         QDir().mkpath(menus);
         QFile applicationsMenu(menus + "/pnd-test-applications.menu");
         if (!applicationsMenu.open(QIODevice::WriteOnly)) qFatal("Cannot write test menu fixture");
-        applicationsMenu.write("<Menu><Name>Applications</Name><DefaultAppDirs/><Menu><Name>Internet</Name><Menu><Name>Browsers</Name><Include><Filename>First.desktop</Filename></Include></Menu></Menu><Include><All/></Include></Menu>");
+        applicationsMenu.write("<Menu><Name>Applications</Name><DefaultAppDirs/><Menu><Name>Internet</Name><Menu><Name>Browsers</Name><Include><Filename>First.desktop</Filename><Filename>AddedDuringTest.desktop</Filename></Include></Menu></Menu><Include><All/></Include></Menu>");
         applicationsMenu.close();
         QStringList urls;
         for (const auto &name : {"First", "Second"}) {
@@ -306,10 +306,16 @@ int main(int argc, char **argv) {
     }
     QTemporaryDir environment;
     qputenv("XDG_DATA_HOME", (environment.path() + "/data").toUtf8());
+    qputenv("XDG_STATE_HOME", (environment.path() + "/state").toUtf8());
     qputenv("XDG_CONFIG_HOME", (environment.path() + "/config").toUtf8());
     qputenv("XDG_CACHE_HOME", (environment.path() + "/cache").toUtf8());
     qputenv("XDG_MENU_PREFIX", "pnd-test-");
     QApplication app(argc, argv);
+    // Isolated Plasma state at the three-day badge boundary.
+    const auto plasma = KSharedConfig::openStateConfig(QStringLiteral("kickerstaterc"));
+    auto entries = plasma->group(QStringLiteral("Application"));
+    entries.group(QStringLiteral("First.desktop")).writeEntry("FirstSeen", QDate::currentDate().addDays(-3));
+    entries.group(QStringLiteral("Second.desktop")).writeEntry("FirstSeen", QDate::currentDate().addDays(-2));
     Setup setup;
     return quick_test_main_with_setup(argc, argv, "hover", nullptr, &setup);
 }

@@ -25,6 +25,15 @@ FocusScope {
     readonly property bool favoritesPage: !searching && history.length === 0
     readonly property var favorites: configuration.favorites ?? ["org.kde.dolphin.desktop", "org.kde.konsole.desktop"]
     readonly property int format: configuration.format ?? 0
+    component NewBadge: Rectangle {
+        objectName: "newApplicationBadge"
+        width: Math.round(K.Units.gridUnit * 0.55)
+        height: width
+        radius: width / 2
+        color: K.Theme.highlightColor
+        border.color: K.Theme.backgroundColor
+        border.width: 1
+    }
     Native.Catalog { id: catalog; onChanged: ++page.revision }
     Loader {
         id: runner
@@ -261,6 +270,14 @@ FocusScope {
                 delegate: C.ItemDelegate {
                     required property var modelData
                     width: sidebar.width
+                    rightPadding: badge.visible ? badge.width + 2 * K.Units.smallSpacing : padding
+                    NewBadge {
+                        id: badge
+                        anchors.right: parent.right
+                        anchors.rightMargin: K.Units.smallSpacing
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !!parent.modelData.hasNew
+                    }
                     text: modelData.name
                     icon.name: modelData.icon || "folder"
                     highlighted: !page.searching && (page.history[0]?.id ?? "") === modelData.id
@@ -440,7 +457,11 @@ FocusScope {
                     enabled: model.enabled
                     onActivate: {
                         const results = runner.item;
-                        if (results && results.run(results.index(index, 0))) page.dismiss();
+                        const id = applicationId;
+                        if (results && results.run(results.index(index, 0))) {
+                            if (id) catalog.launched(id);
+                            page.dismiss();
+                        }
                     }
                 }
             }
@@ -506,6 +527,14 @@ FocusScope {
                     rowSpacing: 2
                     K.Icon {
                         source: tile.artwork
+                        NewBadge {
+                            anchors.top: parent.top
+                            anchors.right: parent.right
+                            visible: {
+                                page.revision;
+                                return tile.category ? !!tile.category.hasNew : catalog.isNew(tile.applicationId);
+                            }
+                        }
                         Layout.preferredWidth: view.grid ? 44 : 30
                         Layout.preferredHeight: Layout.preferredWidth
                         Layout.alignment: Qt.AlignCenter
