@@ -189,7 +189,15 @@ signals. Preferences are merged into the selected profile. An entry can set
 `launcherActions` property on the popup receives the current dock's
 `pinned(url)` and `togglePinned(url)` methods.
 The [Applications menu](../modules/org.sarbalabs.appmenu) browses KService
-groups lazily and launches applications via KIO. On the first nonblank search
+groups and launches applications via KIO. When the module loads, it records
+visible desktop IDs in the dock's XDG state file `plasma-next-dock-appmenu`.
+Existing applications start unmarked unless Plasma already flags them as new.
+An accent dot marks each new application and its ancestor categories for up
+to three calendar days. Launching the application clears the dot. Launches
+outside the menu depend on usage notifications from KDE Activity Manager.
+The dock reads Kicker state without changing it.
+
+On the first nonblank search
 it loads the public KF6 KRunner ResultsModel. The system configuration supplies
 enabled search providers and favorite priorities. The menu keeps typed terms
 out of KRunner history. Clearing the field releases the search model.

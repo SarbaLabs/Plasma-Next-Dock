@@ -2070,3 +2070,17 @@ using Release builds with event processing after each change.
 The active flag now incurs a timestamp check to catch previously missed
 updates. These figures cover model processing only. The two experimental
 hover layouts showed inconsistent gains and were discarded.
+
+## Newly installed application badges
+
+On CachyOS with Qt 6.12.1, the offscreen ApplicationsMenu suite passed all
+20 cases in an isolated D-Bus session. Temporary XDG state supplies Plasma
+entries first seen two and three days ago. The catalog fixture adds a desktop
+entry under Internet / Browsers, checks the favorite, sidebar and nested badges,
+then launches /bin/true via KIO and checks that the badges clear. The changed
+QML files parsed with qmlformat and the staged install/uninstall check passed.
+
+For live acceptance, check a newly installed application in list and grid
+views. Launch it from another Plasma launcher with activity tracking enabled.
+Reopen the menu and check that only categories with other new applications
+retain their dots.

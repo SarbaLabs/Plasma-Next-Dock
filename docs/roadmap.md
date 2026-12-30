@@ -17,6 +17,10 @@ CachyOS and Debian were the first reference desktops. The maintainer also tested
 
 The modular dock supports applications menu, unpinned applications, folders, Trash and removable media modules. Each dock controls its own module placement. The native KDE launcher study is closed. The implemented Applications menu uses KDE’s application hierarchy and Plasma Search providers in a dock-owned popup. The [module guide](modules.md) describes the public contract and the [delivery record](development-history.md#modular-v10-delivery-record) preserves the original design and acceptance criteria.
 
+The Applications menu now marks newly installed applications and their
+parent categories. Offscreen coverage includes nested categories, first launch
+and the three-day expiry boundary. Live desktop verification remains open.
+
 ### Source archive and public access
 
 On 26 November 2026, CachyOS and Debian 13.7 built the same GitHub source archive for commit [`c159f86`](https://github.com/SarbaLabs/Plasma-Next-Dock/commit/c159f86589d4c230f80e93b9db76e3f955b359b5). Its SHA-256 digest matched on both machines. On each system, `./install.sh` built the extracted sources, passed all 19 CTest entries and installed the dock into a temporary prefix. The installed executable reported `plasma-next-dock 1.00.00` and rendered the demo in a Wayland session.

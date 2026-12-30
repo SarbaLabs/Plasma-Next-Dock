@@ -227,6 +227,43 @@ TestCase {
         page.showCategoryActions(sidebar.model[internet], delegate);
         verify(!action.enabled);
     }
+    function test_plasmaBadgeExpiry() {
+        loader.item.configuration = {favorites:["First.desktop", "Second.desktop"], favoritesGrid:false};
+        const view = loader.item.currentView;
+        tryVerify(() => !!view.itemAtIndex(1));
+        verify(!findChild(view.itemAtIndex(0), "newApplicationBadge").visible);
+        verify(findChild(view.itemAtIndex(1), "newApplicationBadge").visible);
+    }
+
+    function test_newApplicationBadges() {
+        const page = loader.item;
+        const sidebar = findChild(page, "menuCategories");
+        const internet = () => sidebar.model.find(row => row.name === "Internet");
+        const added = "AddedDuringTest.desktop";
+        page.configuration = {favorites:["First.desktop", added]};
+        const view = page.currentView;
+        const badge = item => findChild(item, "newApplicationBadge");
+        tryVerify(() => !!view.currentItem);
+        verify(!badge(view.currentItem).visible);
+        verify(!internet().hasNew);
+        verify(testEnvironment.setExtraLauncher(true));
+        try {
+            tryVerify(() => internet().hasNew);
+            tryVerify(() => !!view.itemAtIndex(1) && badge(view.itemAtIndex(1)).visible);
+            tryVerify(() => badge(sidebar.itemAtIndex(sidebar.model.findIndex(row => row.name === "Internet")))?.visible);
+            page.enter(internet());
+            tryVerify(() => view.currentItem?.modelData?.name === "Browsers" && badge(view.currentItem).visible);
+            page.enter(view.currentItem.modelData);
+            tryVerify(() => page.currentView.model.model.some(row => row.id === added));
+            page.enter({id:added}); // The isolated desktop entry runs /bin/true.
+            tryVerify(() => !internet().hasNew);
+            tryVerify(() => badge(page.currentView.itemAtIndex(
+                page.currentView.model.model.findIndex(row => row.id === added)))?.visible === false);
+        } finally {
+            verify(testEnvironment.setExtraLauncher(false));
+        }
+    }
+
     function test_nestedNavigation() {
         const page = loader.item;
         const view = findChild(page, "menuContents");
